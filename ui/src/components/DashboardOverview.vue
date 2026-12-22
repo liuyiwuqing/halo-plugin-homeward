@@ -72,7 +72,7 @@ const metrics = computed(() => [
           <h2 id="overview-heading">把每一条信息，送到该去的地方</h2>
           <p>维护寻亲档案、核实访客线索，并确认公益页面展示状态。</p>
         </div>
-        <VButton type="primary" @click="emit('create')">录入新案例</VButton>
+        <VButton color="primary" @click="emit('create')">录入新案例</VButton>
       </div>
 
       <div class="homeward-metric-grid">

@@ -225,14 +225,14 @@ function formatSubmittedAt(value?: string) {
       <p v-if="displayedError" class="homeward-form-error" role="alert">{{ displayedError }}</p>
     </section>
     <template #footer>
-      <VButton type="secondary" :disabled="saving" @click="close">取消</VButton>
+      <VButton color="neutral" variant="solid" :disabled="saving" @click="close">取消</VButton>
       <VButton
-        data-testid="save-clue"
-        type="primary"
-        :disabled="saving"
-        :loading="saving"
-        @click="submit"
-      >
+ data-testid="save-clue"
+ color="primary"
+ :disabled="saving"
+ :loading="saving"
+ @click="submit"
+ >
         {{ saving ? '保存中' : '保存处理结果' }}
       </VButton>
     </template>
@@ -241,7 +241,7 @@ function formatSubmittedAt(value?: string) {
 
 <style scoped>
 .homeward-clue-history {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--ui-color-surface-fill);
   padding-top: 18px;
 }
 .homeward-clue-history h3 {
@@ -256,7 +256,7 @@ function formatSubmittedAt(value?: string) {
   padding: 0;
 }
 .homeward-clue-history li {
-  border-left: 2px solid #cbd5e1;
+  border-left: 2px solid var(--ui-color-info);
   padding-left: 12px;
 }
 .homeward-clue-history li > div {
@@ -264,10 +264,10 @@ function formatSubmittedAt(value?: string) {
   flex-wrap: wrap;
   gap: 6px 12px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--ui-color-foreground-muted);
 }
 .homeward-clue-history strong {
-  color: #334155;
+  color: var(--ui-color-foreground-secondary);
 }
 .homeward-clue-history p {
   margin: 6px 0 0;

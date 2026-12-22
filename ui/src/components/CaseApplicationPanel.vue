@@ -171,20 +171,20 @@ onMounted(load)
       <template #footer>
         <VButton :disabled="busy" @click="selected = null">关闭</VButton>
         <VButton
-          v-if="selected.spec.status === 'PENDING'"
-          v-permission="['plugin:homeward:console:manage']"
-          :disabled="busy"
-          @click="review('reject')"
-          >未采纳</VButton
+ v-if="selected.spec.status === 'PENDING'"
+ v-permission="['plugin:homeward:console:manage']"
+ :disabled="busy"
+ @click="review('reject')"
+ >未采纳</VButton
         >
         <VButton
-          v-if="['PENDING', 'CONVERTING'].includes(selected.spec.status)"
-          v-permission="['plugin:homeward:console:manage']"
-          type="primary"
-          :loading="busy"
-          :disabled="busy"
-          @click="review('accept')"
-          >{{
+ v-if="['PENDING', 'CONVERTING'].includes(selected.spec.status)"
+ v-permission="['plugin:homeward:console:manage']"
+ color="primary"
+ :loading="busy"
+ :disabled="busy"
+ @click="review('accept')"
+ >{{
             selected.spec.status === 'CONVERTING' ? '重试创建草稿' : '已核实，转为草稿'
           }}</VButton
         >
@@ -200,7 +200,7 @@ onMounted(load)
 }
 .application-panel select {
   padding: 8px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--ui-color-surface-fill);
   border-radius: 6px;
 }
 .application-list {
@@ -212,7 +212,7 @@ onMounted(load)
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--ui-color-surface-muted);
   padding: 20px 0;
 }
 .application-list p {

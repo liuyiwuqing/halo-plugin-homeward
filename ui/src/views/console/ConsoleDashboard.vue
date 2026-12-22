@@ -541,16 +541,16 @@ onMounted(refreshAll)
           </div>
         </div>
         <div class="homeward-admin-header-actions">
-          <VButton type="secondary" :disabled="loading" @click="refreshAll">
+          <VButton color="neutral" variant="solid" :disabled="loading" @click="refreshAll">
             <RiRefreshLine :class="{ 'is-spinning': loading }" /> 刷新
           </VButton>
-          <VButton data-testid="import-case" type="secondary" @click="openCaseImport">
+          <VButton data-testid="import-case" color="neutral" variant="solid" @click="openCaseImport">
             <RiDownloadCloudLine /> 从网页导入
           </VButton>
-          <VButton data-testid="batch-import-case" type="secondary" @click="openCaseBatchImport">
+          <VButton data-testid="batch-import-case" color="neutral" variant="solid" @click="openCaseBatchImport">
             <RiDownloadCloudLine /> 批量 AI 导入
           </VButton>
-          <VButton data-testid="create-case" type="primary" @click="createCase">
+          <VButton data-testid="create-case" color="primary" @click="createCase">
             <RiAddLine /> 新增案例
           </VButton>
         </div>

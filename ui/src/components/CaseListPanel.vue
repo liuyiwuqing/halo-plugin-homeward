@@ -130,38 +130,38 @@ function updateKeyword(event: Event) {
         <div class="homeward-row-actions">
           <VButton size="sm" @click="emit('edit', item)">编辑资料</VButton>
           <VButton
-            v-if="item.status !== 'PUBLISHED'"
-            size="sm"
-            type="secondary"
-            :disabled="actionName === item.name"
-            @click="emit('action', item, 'publish')"
-          >
+ v-if="item.status !== 'PUBLISHED'"
+ size="sm"
+ color="neutral" variant="solid"
+ :disabled="actionName === item.name"
+ @click="emit('action', item, 'publish')"
+ >
             发布
           </VButton>
           <VButton
-            v-if="item.status === 'PUBLISHED'"
-            size="sm"
-            type="secondary"
-            :disabled="actionName === item.name"
-            @click="emit('action', item, 'mark-found')"
-          >
+ v-if="item.status === 'PUBLISHED'"
+ size="sm"
+ color="neutral" variant="solid"
+ :disabled="actionName === item.name"
+ @click="emit('action', item, 'mark-found')"
+ >
             标记已找到
           </VButton>
           <VButton
-            v-if="item.status === 'PUBLISHED' || item.status === 'FOUND'"
-            size="sm"
-            type="secondary"
-            :disabled="actionName === item.name"
-            @click="emit('action', item, 'archive')"
-          >
+ v-if="item.status === 'PUBLISHED' || item.status === 'FOUND'"
+ size="sm"
+ color="neutral" variant="solid"
+ :disabled="actionName === item.name"
+ @click="emit('action', item, 'archive')"
+ >
             归档
           </VButton>
           <VButton
-            :data-testid="`delete-case-${item.name}`"
-            size="sm"
-            type="danger"
-            @click="emit('delete', item)"
-          >
+ :data-testid="`delete-case-${item.name}`"
+ size="sm"
+ color="danger"
+ @click="emit('delete', item)"
+ >
             删除
           </VButton>
         </div>
@@ -179,7 +179,7 @@ function updateKeyword(event: Event) {
       description="录入完整资料后，可以发布到公益展示页面。"
     >
       <template #actions>
-        <VButton type="primary" @click="emit('create')">录入第一份案例</VButton>
+        <VButton color="primary" @click="emit('create')">录入第一份案例</VButton>
       </template>
     </VEmpty>
     <VPagination

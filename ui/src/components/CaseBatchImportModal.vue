@@ -155,12 +155,12 @@ function isReviewed(index: number) {
               <small v-else-if="isReviewed(item.index)" class="is-reviewed">已保存</small>
             </div>
             <VButton
-              v-if="item.preview && !isReviewed(item.index)"
-              size="sm"
-              type="secondary"
-              :data-testid="`review-batch-import-${item.index}`"
-              @click="emit('review', item)"
-            >
+ v-if="item.preview && !isReviewed(item.index)"
+ size="sm"
+ color="neutral" variant="solid"
+ :data-testid="`review-batch-import-${item.index}`"
+ @click="emit('review', item)"
+ >
               核对并保存
             </VButton>
           </li>
@@ -169,23 +169,23 @@ function isReviewed(index: number) {
       <p v-if="displayedError" class="homeward-form-error" role="alert">{{ displayedError }}</p>
     </section>
     <template #footer>
-      <VButton type="secondary" :disabled="loading" @click="emit('close')">关闭</VButton>
+      <VButton color="neutral" variant="solid" :disabled="loading" @click="emit('close')">关闭</VButton>
       <VButton
-        v-if="reviewing"
-        data-testid="new-batch-import"
-        type="secondary"
-        :disabled="loading"
-        @click="emit('new-batch')"
-        >开始新批次</VButton
+ v-if="reviewing"
+ data-testid="new-batch-import"
+ color="neutral" variant="solid"
+ :disabled="loading"
+ @click="emit('new-batch')"
+ >开始新批次</VButton
       >
       <VButton
-        v-if="!reviewing"
-        data-testid="preview-batch-import"
-        type="primary"
-        :disabled="loading"
-        :loading="loading"
-        @click="submit"
-      >
+ v-if="!reviewing"
+ data-testid="preview-batch-import"
+ color="primary"
+ :disabled="loading"
+ :loading="loading"
+ @click="submit"
+ >
         {{ loading ? '正在批量解析' : '开始 AI 解析' }}
       </VButton>
     </template>

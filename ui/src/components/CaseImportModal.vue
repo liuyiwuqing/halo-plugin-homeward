@@ -129,11 +129,11 @@ function useAiSuggestion() {
           <span>{{ suggestion || '规则解析没有识别到足够的寻亲字段，建议交给 AI 重新整理。' }}</span>
         </div>
         <VButton
-          data-testid="use-ai-import"
-          type="secondary"
-          :disabled="loading"
-          @click="useAiSuggestion"
-        >
+ data-testid="use-ai-import"
+ color="neutral" variant="solid"
+ :disabled="loading"
+ @click="useAiSuggestion"
+ >
           使用 AI 智能解析
         </VButton>
       </div>
@@ -184,14 +184,14 @@ function useAiSuggestion() {
       <p v-if="displayedError" class="homeward-form-error" role="alert">{{ displayedError }}</p>
     </section>
     <template #footer>
-      <VButton type="secondary" :disabled="loading" @click="emit('close')">取消</VButton>
+      <VButton color="neutral" variant="solid" :disabled="loading" @click="emit('close')">取消</VButton>
       <VButton
-        data-testid="preview-case-import"
-        type="primary"
-        :disabled="loading"
-        :loading="loading"
-        @click="submit"
-      >
+ data-testid="preview-case-import"
+ color="primary"
+ :disabled="loading"
+ :loading="loading"
+ @click="submit"
+ >
         {{ loading ? '正在解析' : '解析并核对' }}
       </VButton>
     </template>

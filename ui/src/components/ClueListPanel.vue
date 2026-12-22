@@ -115,19 +115,19 @@ function updateKeyword(event: Event) {
         </div>
         <div class="homeward-row-actions">
           <VButton
-            :data-testid="`open-clue-${item.name}`"
-            size="sm"
-            type="primary"
-            @click="emit('open', item)"
-          >
+ :data-testid="`open-clue-${item.name}`"
+ size="sm"
+ color="primary"
+ @click="emit('open', item)"
+ >
             查看并处理
           </VButton>
           <VButton
-            :data-testid="`delete-clue-${item.name}`"
-            size="sm"
-            type="danger"
-            @click="emit('delete', item)"
-          >
+ :data-testid="`delete-clue-${item.name}`"
+ size="sm"
+ color="danger"
+ @click="emit('delete', item)"
+ >
             删除
           </VButton>
         </div>

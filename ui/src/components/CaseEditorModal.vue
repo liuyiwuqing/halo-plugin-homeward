@@ -341,7 +341,7 @@ function submit() {
                 aria-label="添加照片地址"
                 @keydown.enter.prevent="addGalleryImage"
               />
-              <VButton type="secondary" size="sm" @click="addGalleryImage">添加照片</VButton>
+              <VButton color="neutral" variant="solid" size="sm" @click="addGalleryImage">添加照片</VButton>
             </div>
             <p v-if="galleryError" class="homeward-gallery-error" role="alert">
               {{ galleryError }}
@@ -405,14 +405,14 @@ function submit() {
       <p v-if="displayedError" class="homeward-form-error" role="alert">{{ displayedError }}</p>
     </section>
     <template #footer>
-      <VButton type="secondary" @click="emit('close')">取消</VButton>
+      <VButton color="neutral" variant="solid" @click="emit('close')">取消</VButton>
       <VButton
-        data-testid="save-case"
-        type="primary"
-        :disabled="saving"
-        :loading="saving"
-        @click="submit"
-      >
+ data-testid="save-case"
+ color="primary"
+ :disabled="saving"
+ :loading="saving"
+ @click="submit"
+ >
         {{ saving ? '保存中' : '保存案例' }}
       </VButton>
     </template>

@@ -34,14 +34,14 @@ const emit = defineEmits<{
       </div>
     </section>
     <template #footer>
-      <VButton type="secondary" :disabled="busy" @click="emit('close')">取消</VButton>
+      <VButton color="neutral" variant="solid" :disabled="busy" @click="emit('close')">取消</VButton>
       <VButton
-        data-testid="confirm-action"
-        type="danger"
-        :disabled="busy"
-        :loading="busy"
-        @click="emit('confirm')"
-      >
+ data-testid="confirm-action"
+ color="danger"
+ :disabled="busy"
+ :loading="busy"
+ @click="emit('confirm')"
+ >
         {{ busy ? '处理中' : confirmText }}
       </VButton>
     </template>
