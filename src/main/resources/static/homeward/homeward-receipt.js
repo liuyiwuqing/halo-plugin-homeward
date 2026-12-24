@@ -22,6 +22,35 @@
     const message = root.querySelector('[data-homeward-receipt-message]');
     let controller;
     let generation = 0;
+
+    function updateSteps(status) {
+      const steps = root.querySelector('[data-receipt-steps]');
+      const invalidNote = root.querySelector('[data-receipt-invalid-note]');
+      if (!steps) return;
+      steps.hidden = false;
+      const items = steps.querySelectorAll('[data-receipt-step]');
+      items.forEach((item) => item.classList.remove('is-done', 'is-active', 'is-invalid'));
+      const mark = (name, ...classes) => {
+        const item = steps.querySelector(`[data-receipt-step="${name}"]`);
+        if (item) item.classList.add(...classes);
+      };
+      if (status === 'RESOLVED') {
+        mark('submitted', 'is-done');
+        mark('processing', 'is-done');
+        mark('resolved', 'is-done', 'is-active');
+      } else if (status === 'CONTACTED') {
+        mark('submitted', 'is-done');
+        mark('processing', 'is-active');
+      } else if (status === 'INVALID') {
+        mark('submitted', 'is-done');
+        mark('processing', 'is-invalid');
+      } else {
+        mark('submitted', 'is-done');
+        mark('processing', 'is-active');
+      }
+      if (invalidNote) invalidNote.hidden = status !== 'INVALID';
+    }
+
     input.addEventListener('input', () => {
       generation++;
       controller?.abort();
@@ -58,6 +87,7 @@
         root.querySelector('[data-receipt-updated]').textContent = timestamp(data.updatedAt);
         root.querySelector('[data-receipt-public-message]').textContent =
           typeof data.message === 'string' ? data.message : '';
+        updateSteps(data.status);
         result.hidden = false;
         message.textContent = '已更新处理进度。';
       } catch (error) {

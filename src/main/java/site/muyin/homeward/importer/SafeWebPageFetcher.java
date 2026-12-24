@@ -95,19 +95,29 @@ public class SafeWebPageFetcher implements WebPageFetcher {
                     "来源网页内容超过 1 MB 限制", null);
             }
             Charset charset = responseCharset(response, bytes);
-            return enrichMcaDynamicDetail(safeTarget, new String(bytes, charset));
+            return enrichFetchedDetail(safeTarget, new String(bytes, charset));
         }
     }
 
-    private FetchedWebPage enrichMcaDynamicDetail(URI source, String content) {
+    private FetchedWebPage enrichFetchedDetail(URI source, String content) {
+        String enriched = content;
+        if (McaMissingPersonPageResolver.detailApiUri(source).isPresent()) {
+            enriched = enrichMcaDynamicDetail(source, content);
+        }
+        if (XunqinwMissingPersonPageResolver.isXunqinwDetail(source)) {
+            enriched = XunqinwMissingPersonPageResolver.enrich(source, enriched);
+        }
+        return new FetchedWebPage(source.toString(), enriched);
+    }
+
+    private String enrichMcaDynamicDetail(URI source, String content) {
         var detailApi = McaMissingPersonPageResolver.detailApiUri(source);
         if (detailApi.isEmpty()) {
-            return new FetchedWebPage(source.toString(), content);
+            return content;
         }
         try {
             String apiResponse = fetchMcaDetailJson(detailApi.get());
-            return new FetchedWebPage(source.toString(),
-                McaMissingPersonPageResolver.enrich(source, content, apiResponse));
+            return McaMissingPersonPageResolver.enrich(source, content, apiResponse);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             log.warn("Unable to enrich MCA dynamic import page: path={}, cause={}", source.getPath(),
@@ -116,7 +126,7 @@ public class SafeWebPageFetcher implements WebPageFetcher {
             log.warn("Unable to enrich MCA dynamic import page: path={}, cause={}", source.getPath(),
                 error.getClass().getSimpleName());
         }
-        return new FetchedWebPage(source.toString(), content);
+        return content;
     }
 
     private String fetchMcaDetailJson(URI target) throws IOException, InterruptedException {

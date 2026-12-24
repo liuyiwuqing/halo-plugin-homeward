@@ -1,5 +1,6 @@
 package site.muyin.homeward;
 
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.stereotype.Component;
 import run.halo.app.extension.Scheme;
 import run.halo.app.extension.SchemeManager;
@@ -17,6 +18,7 @@ import site.muyin.homeward.scheme.MissingPersonCase;
  * @since 1.0.0
  */
 @Component
+@EnableScheduling
 public class HomewardPlugin extends BasePlugin {
 
     private final SchemeManager schemeManager;
@@ -41,6 +43,8 @@ public class HomewardPlugin extends BasePlugin {
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getTitle()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.personName", String.class)
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getPersonName()));
+            indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.gender", String.class)
+                .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getGender()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.missingLocation", String.class)
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getMissingLocation()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, Integer>single("spec.priority", Integer.class)

@@ -1,8 +1,14 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import CaseEditorModal from './CaseEditorModal.vue'
+
+const api = vi.hoisted(() => ({
+  checkCaseDuplicates: vi.fn(),
+  reviewCaseWithAi: vi.fn(),
+}))
+vi.mock('@/api', () => api)
 
 vi.mock('@halo-dev/components', () => ({
   VButton: defineComponent({
@@ -166,6 +172,120 @@ describe('CaseEditorModal', () => {
     expect(wrapper.emitted('save')?.[0]).toEqual([
       expect.objectContaining({ coverImage: 'https://cdn.example.org/cover.jpg', gallery }),
     ])
+  })
+
+  it('展示发布准备清单并在填写后更新状态', async () => {
+    api.checkCaseDuplicates.mockReset()
+    api.checkCaseDuplicates.mockResolvedValue([])
+    const wrapper = mount(CaseEditorModal, {
+      props: { visible: true },
+      global: { components: { FormKit: FormKitStub }, directives: { permission: () => {} } },
+    })
+    expect(wrapper.get('[data-testid="publish-checklist"]').text()).toContain('姓名')
+    expect(
+      wrapper
+        .get('[data-testid="publish-checklist"]')
+        .findAll('.homeward-checklist-item')
+        .find((item) => item.text() === '姓名')!
+        .classes(),
+    ).not.toContain('is-ready')
+    await wrapper.get('[name="personName"]').setValue('林小满')
+    expect(
+      wrapper
+        .get('[data-testid="publish-checklist"]')
+        .findAll('.homeward-checklist-item')
+        .find((item) => item.text() === '姓名')!
+        .classes(),
+    ).toContain('is-ready')
+    wrapper.unmount()
+  })
+
+  it('填写姓名后检查疑似重复案例并可重新检查', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 380))
+    api.checkCaseDuplicates.mockReset()
+    api.checkCaseDuplicates.mockResolvedValue([
+      {
+        name: 'case-dup',
+        title: '寻找林小满',
+        personName: '林小满',
+        status: 'PUBLISHED',
+        score: 60,
+        reasons: ['来源链接相同'],
+      },
+    ])
+    const wrapper = mount(CaseEditorModal, {
+      props: { visible: true },
+      global: { components: { FormKit: FormKitStub }, directives: { permission: () => {} } },
+    })
+    await wrapper.get('[name="personName"]').setValue('林小满')
+    expect(api.checkCaseDuplicates).not.toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, 380))
+    await flushPromises()
+    expect(api.checkCaseDuplicates).toHaveBeenCalledWith(
+      expect.objectContaining({ personName: '林小满' }),
+    )
+    const panel = wrapper.get('[data-testid="duplicate-panel"]')
+    expect(panel.text()).toContain('寻找林小满')
+    expect(panel.text()).toContain('来源链接相同')
+    expect(panel.text()).toContain('60')
+    // 连续输入只触发一次防抖后的检查（最终内容与上次查询不同）
+    await wrapper.get('[name="personName"]').setValue('林小')
+    await wrapper.get('[name="personName"]').setValue('林小满二号')
+    await new Promise((resolve) => setTimeout(resolve, 380))
+    await flushPromises()
+    expect(api.checkCaseDuplicates.mock.calls.length).toBe(2)
+    const calls = api.checkCaseDuplicates.mock.calls.length
+    await wrapper.get('[data-testid="duplicate-recheck"]').trigger('click')
+    expect(api.checkCaseDuplicates.mock.calls.length).toBe(calls + 1)
+    api.checkCaseDuplicates.mockResolvedValue([])
+    await wrapper.get('[data-testid="duplicate-recheck"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="duplicate-panel"]').text()).toContain('未发现相似案例')
+    wrapper.unmount()
+  })
+
+  it('AI 质检展示建议并可应用标题描述与复制转发文案', async () => {
+    api.checkCaseDuplicates.mockReset()
+    api.checkCaseDuplicates.mockResolvedValue([])
+    api.reviewCaseWithAi.mockReset()
+    api.reviewCaseWithAi.mockResolvedValue({
+      qualityScore: 82,
+      missingFields: ['封面照片'],
+      tips: ['补充封面照片'],
+      riskWarnings: ['请核对日期'],
+      summary: '资料摘要',
+      suggestedTitle: '建议标题',
+      suggestedDescription: '建议描述',
+      shareText: '公益转发文案',
+      modelName: 'demo-model',
+      aiGenerated: true,
+    })
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const wrapper = mount(CaseEditorModal, {
+      props: { visible: true },
+      global: { components: { FormKit: FormKitStub }, directives: { permission: () => {} } },
+    })
+    await wrapper.get('[name="personName"]').setValue('林小满')
+    await wrapper.get('[data-testid="ai-review-case"]').trigger('click')
+    await flushPromises()
+    expect(api.reviewCaseWithAi).toHaveBeenCalledWith(
+      expect.objectContaining({ personName: '林小满' }),
+    )
+    const panel = wrapper.get('[data-testid="ai-review-panel"]')
+    expect(panel.text()).toContain('质量分 82')
+    expect(panel.text()).toContain('封面照片')
+    expect(panel.text()).toContain('请核对日期')
+    expect(panel.text()).toContain('资料摘要')
+    await wrapper.get('[data-testid="apply-ai-title"]').trigger('click')
+    await wrapper.get('[data-testid="apply-ai-description"]').trigger('click')
+    expect(wrapper.get('[name="title"]').element).toHaveProperty('value', '建议标题')
+    expect(wrapper.get('[name="description"]').element).toHaveProperty('value', '建议描述')
+    await wrapper.get('[data-testid="copy-ai-share"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('公益转发文案')
+    expect(wrapper.emitted('save')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('可以校验、添加和移除相册照片', async () => {

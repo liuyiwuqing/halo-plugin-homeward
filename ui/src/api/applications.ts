@@ -1,11 +1,12 @@
 import { axiosInstance } from '@halo-dev/api-client'
-import type { ListResult } from '@/type'
+import type { ApplicationAiReview, ListResult } from '@/type'
 
 export type ApplicationStatus = 'PENDING' | 'CONVERTING' | 'ACCEPTED' | 'REJECTED'
 export interface CaseApplication {
   metadata: { name: string }
   spec: {
     personName: string
+    gender?: string
     missingDate?: string
     missingLocation: string
     description: string
@@ -19,6 +20,14 @@ export interface CaseApplication {
     handler?: string
     reviewNote?: string
     draftName?: string
+    aiSummary?: string
+    aiTags?: string[]
+    aiRiskWarnings?: string[]
+    aiDuplicateHints?: string[]
+    aiSuggestedNote?: string
+    aiSuggestedReply?: string
+    aiAnalyzedAt?: string
+    aiModelName?: string
   }
 }
 const base = '/apis/console.homeward.muyin.site/v1alpha1/applications'
@@ -31,5 +40,12 @@ export async function reviewApplication(name: string, action: 'accept' | 'reject
       action,
       note,
     })
+  ).data
+}
+export async function reviewApplicationWithAi(name: string) {
+  return (
+    await axiosInstance.post<ApplicationAiReview>(
+      `/apis/console.homeward.muyin.site/v1alpha1/ai/applications/${encodeURIComponent(name)}/review`,
+    )
   ).data
 }

@@ -55,6 +55,41 @@ class MissingPersonCasePublicQueryTest {
     }
 
     @Test
+    void genderFilterIsTrimmedAndCombinedWithExistingFilters() {
+        var params = new LinkedMultiValueMap<String, String>();
+        params.add("keyword", "南京");
+        params.add("gender", " 男 ");
+
+        var query = MissingPersonCasePublicQuery.from(params);
+
+        assertThat(query.gender()).isEqualTo("男");
+        assertThat(query.toListOptions().toString())
+            .contains("spec.status = PUBLISHED", "metadata.deletionTimestamp IS NULL",
+                "spec.gender = 男", "spec.personName", "南京");
+    }
+
+    @Test
+    void blankGenderIsIgnored() {
+        var params = new LinkedMultiValueMap<String, String>();
+        params.add("gender", "   ");
+
+        var query = MissingPersonCasePublicQuery.from(params);
+
+        assertThat(query.gender()).isNull();
+        assertThat(query.toListOptions().toString()).doesNotContain("spec.gender");
+    }
+
+    @Test
+    void excessiveGenderIsRejected() {
+        var params = new LinkedMultiValueMap<String, String>();
+        params.add("gender", "性".repeat(21));
+
+        assertThatThrownBy(() -> MissingPersonCasePublicQuery.from(params))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
     void excessiveKeywordIsRejected() {
         assertThatThrownBy(() -> new MissingPersonCasePublicQuery("字".repeat(121), 1, 20))
             .isInstanceOfSatisfying(ResponseStatusException.class,

@@ -14,4 +14,8 @@ public class DashboardStats {
     private long foundCases;
 
     private long pendingClues;
+
+    private long pendingApplications;
+
+    private long draftCases;
 }

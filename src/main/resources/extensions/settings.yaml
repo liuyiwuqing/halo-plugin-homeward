@@ -108,7 +108,7 @@ spec:
           validation: required
           help: 可搜索并选择一个或多个 Halo 用户。
     - group: ai
-      label: AI 解析
+      label: AI 辅助
       value:
         enabled: true
         modelName: ""
@@ -116,9 +116,9 @@ spec:
       formSchema:
         - $formkit: switch
           name: enabled
-          label: 启用 AI 解析
+          label: 启用 AI 辅助
           value: true
-          help: AI 只负责生成待核对草稿，不会自动保存或发布案例。
+          help: AI 用于导入解析、案例质检、线索/申请分析、公开表单整理与工作简报，只生成建议与待核对草稿，不会自动保存或发布案例。
         - $formkit: aiModelSelector
           name: modelName
           label: 文本与网页解析模型
@@ -139,3 +139,35 @@ spec:
           clearable: true
           placeholder: 可选，优先选择支持文件输入的模型
           help: PDF、Word 等文档需要模型支持 file input；留空时复用上面的模型。
+    - group: autoImport
+      label: 自动导入
+      value:
+        enabled: false
+        intervalMinutes: 60
+        maxPerRun: 5
+        autoPublish: false
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 启用寻亲网自动导入
+          value: false
+          help: 按周期从寻亲网最新列表抓取详情并生成本地案例。
+        - $formkit: number
+          name: intervalMinutes
+          label: 定时执行周期（分钟）
+          value: 60
+          min: 5
+          max: 10080
+          help: 范围 5～10080 分钟，修改后无需重启。
+        - $formkit: number
+          name: maxPerRun
+          label: 每次最大导入数量
+          value: 5
+          min: 1
+          max: 20
+          help: 范围 1～20 条。
+        - $formkit: switch
+          name: autoPublish
+          label: 导入后自动发布
+          value: false
+          help: 关闭时仅生成待核对草稿。

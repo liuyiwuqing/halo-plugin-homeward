@@ -65,16 +65,20 @@
   }
 
   function bindImageFallback(root) {
-    root.querySelectorAll('img').forEach((image) =>
-      image.addEventListener(
-        'error',
-        () => {
-          image.src = placeholderImage();
-          image.alt = '照片暂时无法载入';
-        },
-        { once: true },
-      ),
-    );
+    const replaceWithPlaceholder = (image) => {
+      if (image.dataset.homewardFallback === '1') return;
+      image.dataset.homewardFallback = '1';
+      image.src = placeholderImage();
+      image.alt = '照片暂时无法载入';
+    };
+    root.querySelectorAll('img').forEach((image) => {
+      // 图片可能在脚本绑定前就已加载失败，此时 error 事件不会再触发。
+      if (image.complete && image.naturalWidth === 0) {
+        replaceWithPlaceholder(image);
+        return;
+      }
+      image.addEventListener('error', () => replaceWithPlaceholder(image), { once: true });
+    });
   }
 
   window.Homeward = { API, fetchJson, escapeHtml, safeUrl, placeholderImage, bindImageFallback };

@@ -221,11 +221,12 @@ public class CaseImportParser {
         aliases(aliases, "birthDate", "出生日期", "出生时间", "生日");
         aliases(aliases, "missingDate", "失踪日期", "走失日期", "失踪时间", "走失时间");
         aliases(aliases, "missingAge", "失踪年龄", "走失年龄", "失踪时年龄");
-        aliases(aliases, "currentAge", "当前年龄", "现在年龄");
+        aliases(aliases, "currentAge", "当前年龄", "现在年龄", "年龄");
         aliases(aliases, "missingLocation", "失踪地点", "走失地点", "失踪地址", "走失地址");
         aliases(aliases, "hometown", "籍贯", "家乡", "户籍地");
-        aliases(aliases, "physicalFeatures", "体貌特征", "外貌特征", "身体特征", "特征描述");
-        aliases(aliases, "description", "详细描述", "寻亲经过", "走失经过", "案例详情", "其他资料");
+        aliases(aliases, "physicalFeatures", "体貌特征", "外貌特征", "身体特征", "特征描述", "身高");
+        aliases(aliases, "description", "详细描述", "寻亲经过", "走失经过", "案例详情", "其他资料",
+            "失踪经过");
         aliases(aliases, "contactName", "联系人", "联系人姓名");
         aliases(aliases, "contactPhone", "联系电话", "联系方式", "联系人电话");
         aliases(aliases, "title", "案例标题", "标题");

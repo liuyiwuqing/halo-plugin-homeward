@@ -82,8 +82,14 @@ public class ClueSubmittedNotifyService {
         var spec = clueReport.getSpec();
         String clueName = clueReport.getMetadata() == null ? "" : clueReport.getMetadata().getName();
         String title = "【归航寻亲】收到新的寻亲线索";
-        String body = "案例：" + spec.getCaseTitle() + "\n提交人："
-            + valueOrAnonymous(spec.getSubmitterName()) + "\n联系方式：" + spec.getContact();
+        StringBuilder bodyBuilder = new StringBuilder();
+        bodyBuilder.append("案例：").append(spec.getCaseTitle()).append("\n提交人：")
+            .append(valueOrAnonymous(spec.getSubmitterName()));
+        if (spec.getSubmitterRole() != null && !spec.getSubmitterRole().isBlank()) {
+            bodyBuilder.append("\n提交人身份：").append(spec.getSubmitterRole());
+        }
+        bodyBuilder.append("\n联系方式：").append(spec.getContact());
+        String body = bodyBuilder.toString();
         return Map.of(
             "title", title,
             "body", body,

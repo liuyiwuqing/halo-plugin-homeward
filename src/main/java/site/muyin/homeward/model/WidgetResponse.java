@@ -26,4 +26,10 @@ public class WidgetResponse {
     private String publicPageUrl;
 
     private List<MissingPersonCasePublicVO> cases;
+
+    private long publishedCases;
+
+    private long foundCases;
+
+    private boolean aiAssistEnabled;
 }

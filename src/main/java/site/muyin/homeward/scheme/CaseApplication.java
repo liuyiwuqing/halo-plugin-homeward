@@ -2,6 +2,7 @@ package site.muyin.homeward.scheme;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import run.halo.app.extension.AbstractExtension;
@@ -21,6 +22,7 @@ public class CaseApplication extends AbstractExtension {
     @Schema(name = "CaseApplicationSpec")
     public static class Spec {
         @Schema(maxLength = 80) private String personName;
+        @Schema(maxLength = 20) private String gender;
         @Schema(maxLength = 40) private String missingDate;
         @Schema(maxLength = 200) private String missingLocation;
         @Schema(maxLength = 4000) private String description;
@@ -35,5 +37,13 @@ public class CaseApplication extends AbstractExtension {
         private String handler;
         @Schema(maxLength = 2000) private String reviewNote;
         private String draftName;
+        @Schema(maxLength = 500) private String aiSummary;
+        private List<String> aiTags;
+        private List<String> aiRiskWarnings;
+        private List<String> aiDuplicateHints;
+        @Schema(maxLength = 1000) private String aiSuggestedNote;
+        @Schema(maxLength = 1000) private String aiSuggestedReply;
+        private Instant aiAnalyzedAt;
+        @Schema(maxLength = 120) private String aiModelName;
     }
 }

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,9 +20,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.reactive.function.server.MockServerRequest;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import run.halo.app.extension.ListOptions;
 import run.halo.app.extension.Metadata;
 import run.halo.app.extension.ReactiveExtensionClient;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.enums.CaseStatus;
 import site.muyin.homeward.model.CaseApplicationRequest;
 import site.muyin.homeward.scheme.CaseApplication;
@@ -32,7 +37,7 @@ class CaseApplicationServiceTest {
     private final ReactiveExtensionClient client = mock(ReactiveExtensionClient.class);
     private final HomewardPublicSettings settings = mock(HomewardPublicSettings.class);
     private final HomewardGeneralSetting general = HomewardGeneralSetting.defaults();
-    private final CaseApplicationService service = new CaseApplicationService(client, settings);
+    private final CaseApplicationService service = new CaseApplicationService(client, settings, java.util.Optional.empty());
     @BeforeEach void setup() {
         when(settings.general()).thenReturn(Mono.just(general));
         when(client.create(any(CaseApplication.class))).thenAnswer(call -> Mono.just(call.getArgument(0)));
@@ -132,6 +137,72 @@ class CaseApplicationServiceTest {
         org.springframework.beans.BeanUtils.copyProperties(source.getSpec(), copy.getSpec());
         return copy;
     }
+    @Test void submissionTrimsAndValidatesOptionalGender() {
+        general.setApplicationSubmissionEnabled(true);
+        var request = valid();
+        request.setGender(" 女 ");
+        service.submit(request, MockServerRequest.builder().build()).block(Duration.ofSeconds(1));
+        verify(client).create(argThat((CaseApplication item) -> "女".equals(item.getSpec().getGender())));
+        request = valid();
+        request.setGender("x".repeat(21));
+        rejected(service.submit(request, MockServerRequest.builder().build()), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test void approvalCopiesGenderIntoDraft() {
+        var item = application();
+        item.getSpec().setGender("男");
+        when(client.fetch(CaseApplication.class, item.getMetadata().getName())).thenReturn(Mono.just(item));
+        when(client.fetch(MissingPersonCase.class, "homeward-case-application-example")).thenReturn(Mono.empty());
+        when(client.create(any(MissingPersonCase.class))).thenAnswer(call -> Mono.just(call.getArgument(0)));
+
+        service.review(item.getMetadata().getName(), true, "已核实", "reviewer").block(Duration.ofSeconds(1));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(MissingPersonCase.class);
+        verify(client).create(captor.capture());
+        assertThat(captor.getValue().getSpec().getGender()).isEqualTo("男");
+    }
+
+    @Test void countByStatusFiltersStatusAndIgnoresDeletingRows() {
+        when(client.listAll(eq(CaseApplication.class), any(), any()))
+            .thenReturn(Flux.just(new CaseApplication(), new CaseApplication()));
+
+        var count = service.countByStatus(CaseApplication.Status.PENDING).block(Duration.ofSeconds(1));
+
+        assertThat(count).isEqualTo(2L);
+        var captor = org.mockito.ArgumentCaptor.forClass(ListOptions.class);
+        verify(client).listAll(eq(CaseApplication.class), captor.capture(), any());
+        assertThat(captor.getValue().toString())
+            .contains("spec.status = PENDING", "metadata.deletionTimestamp IS NULL");
+        rejected(service.countByStatus(null), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test void submissionTriggersAiReviewWithoutBlockingAndExposesAvailability() {
+        general.setApplicationSubmissionEnabled(true);
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.isAvailable()).thenReturn(Mono.just(true));
+        when(ai.reviewApplicationQuietly(any())).thenReturn(Mono.<Void>never());
+        var aiService = new CaseApplicationService(client, settings, java.util.Optional.of(ai));
+
+        var result = aiService.submit(valid(), MockServerRequest.builder().build())
+            .block(Duration.ofSeconds(2));
+
+        assertThat(result).containsEntry("status", "PENDING");
+        verify(ai, timeout(1000)).reviewApplicationQuietly(any());
+        assertThat(aiService.aiAssistEnabled().block(Duration.ofSeconds(1))).isTrue();
+    }
+
+    @Test void submissionIgnoresSynchronousAiTriggerFailure() {
+        general.setApplicationSubmissionEnabled(true);
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.reviewApplicationQuietly(any())).thenThrow(new IllegalStateException("ai down"));
+        var aiService = new CaseApplicationService(client, settings, java.util.Optional.of(ai));
+
+        var result = aiService.submit(valid(), MockServerRequest.builder().build())
+            .block(Duration.ofSeconds(1));
+
+        assertThat(result).containsEntry("status", "PENDING");
+    }
+
     @Test void rejectIsFinalAndReviewNeedsAnAuthenticatedHandler() {
         var item = application();
         when(client.fetch(CaseApplication.class, item.getMetadata().getName())).thenReturn(Mono.just(item));

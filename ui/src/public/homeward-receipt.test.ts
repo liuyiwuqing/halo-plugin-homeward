@@ -13,7 +13,7 @@ async function mount(mode: 'clue' | 'lookup', response?: () => unknown) {
   const html =
     mode === 'clue'
       ? '<main id="root"><button data-homeward-clue="case-a">A</button><button data-homeward-clue="case-b">B</button></main>'
-      : `<main id="homeward-receipt-page"><form data-homeward-receipt-form><label>凭证<input name="receiptToken" /></label><button type="submit">查询进度</button></form><p data-homeward-receipt-message></p><section data-homeward-receipt-result hidden><p data-receipt-status></p><time data-receipt-submitted></time><time data-receipt-updated></time><p data-receipt-public-message></p></section></main>`
+      : `<main id="homeward-receipt-page"><form data-homeward-receipt-form><label>凭证<input name="receiptToken" /></label><button type="submit">查询进度</button></form><p data-homeward-receipt-message></p><section data-homeward-receipt-result hidden><p data-receipt-status></p><ol data-receipt-steps hidden><li data-receipt-step="submitted"></li><li data-receipt-step="processing"></li><li data-receipt-step="resolved"></li></ol><p data-receipt-invalid-note hidden></p><time data-receipt-submitted></time><time data-receipt-updated></time><p data-receipt-public-message></p></section></main>`
   const dom = new JSDOM(html, {
     url: 'https://fixture.invalid/homeward/receipts',
     runScripts: 'outside-only',
@@ -188,5 +188,41 @@ describe('receipt lifetime and request isolation', () => {
     await flush()
     expect(doc.querySelector<HTMLElement>('[data-homeward-receipt-result]')!.hidden).toBe(true)
     expect(doc.body.textContent).not.toContain('obsolete')
+  })
+})
+
+describe('receipt progress timeline', () => {
+  async function lookup(status: string) {
+    const mounted = await mount('lookup', () => ({
+      ok: true,
+      json: async () => ({
+        status,
+        submittedAt: '2026-10-11T04:00:00Z',
+        updatedAt: '2026-10-11T05:00:00Z',
+        message: '公开进度说明',
+      }),
+    }))
+    mounted.doc.querySelector<HTMLInputElement>('[name="receiptToken"]')!.value = token
+    mounted.doc.querySelector('form')!.dispatchEvent(new mounted.w.Event('submit', { cancelable: true }))
+    await flush()
+    return mounted
+  }
+
+  it('marks submitted, processing and resolved steps by status', async () => {
+    const contacted = await lookup('CONTACTED')
+    const steps = contacted.doc.querySelector<HTMLElement>('[data-receipt-steps]')!
+    expect(steps.hidden).toBe(false)
+    expect(contacted.doc.querySelector('[data-receipt-step="submitted"]')!.classList.contains('is-done')).toBe(true)
+    expect(contacted.doc.querySelector('[data-receipt-step="processing"]')!.classList.contains('is-active')).toBe(true)
+    expect(contacted.doc.querySelector('[data-receipt-step="resolved"]')!.className).not.toContain('is-done')
+
+    const resolved = await lookup('RESOLVED')
+    expect(resolved.doc.querySelector('[data-receipt-step="resolved"]')!.classList.contains('is-done')).toBe(true)
+    expect(resolved.doc.querySelector('[data-receipt-step="resolved"]')!.classList.contains('is-active')).toBe(true)
+    expect(resolved.doc.querySelector('[data-receipt-step="processing"]')!.classList.contains('is-done')).toBe(true)
+
+    const invalid = await lookup('INVALID')
+    expect(invalid.doc.querySelector<HTMLElement>('[data-receipt-invalid-note]')!.hidden).toBe(false)
+    expect(invalid.doc.querySelector('[data-receipt-step="processing"]')!.classList.contains('is-invalid')).toBe(true)
   })
 })

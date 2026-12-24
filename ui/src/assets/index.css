@@ -472,6 +472,72 @@
   transform: translateX(3px);
 }
 
+.homeward-auto-import {
+  margin-top: 18px;
+  border: 1px solid var(--homeward-line);
+  border-radius: 15px;
+  background: color-mix(in oklab, var(--ui-color-surface) 96%, transparent);
+  padding: 18px 20px;
+}
+
+.homeward-auto-import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.homeward-auto-import-head .homeward-eyebrow {
+  margin-bottom: 4px;
+}
+
+.homeward-auto-import-state {
+  margin: 0;
+  color: var(--homeward-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.homeward-auto-import-badge {
+  display: inline-block;
+  margin-right: 6px;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.homeward-auto-import-badge.is-on {
+  background: color-mix(in oklab, var(--ui-color-success) 18%, transparent);
+  color: var(--homeward-ink);
+}
+
+.homeward-auto-import-badge.is-off {
+  background: color-mix(in oklab, var(--homeward-muted) 14%, transparent);
+  color: var(--homeward-muted);
+}
+
+.homeward-auto-import-meta {
+  margin-top: 10px;
+  border-top: 1px solid var(--homeward-line);
+  padding-top: 10px;
+  color: var(--homeward-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.homeward-auto-import-meta p {
+  margin: 0;
+}
+
+.homeward-auto-import-error {
+  margin: 6px 0 0;
+  color: var(--homeward-danger);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .homeward-content-panel {
   padding: 28px;
 }
@@ -2260,5 +2326,485 @@
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* v2 console refresh additions */
+.homeward-admin-shell .homeward-overview-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.homeward-admin-shell .homeward-metric-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.homeward-admin-shell .homeward-metric-icon.is-rose {
+  background: color-mix(in oklab, var(--ui-color-danger) 12%, transparent);
+  color: var(--ui-color-danger);
+}
+.homeward-admin-shell .homeward-metric-icon.is-slate {
+  background: color-mix(in oklab, var(--ui-color-foreground-secondary) 12%, transparent);
+  color: var(--ui-color-foreground-secondary);
+}
+.homeward-admin-shell .homeward-brief-card {
+  border: 1px solid color-mix(in oklab, var(--ui-color-border) 88%, transparent);
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--ui-color-surface) 96%, transparent);
+  box-shadow: 0 14px 36px color-mix(in oklab, var(--ui-color-primary) 7%, transparent);
+  padding: 20px;
+}
+.homeward-admin-shell .homeward-brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.homeward-admin-shell .homeward-brief-head p,
+.homeward-admin-shell .homeward-brief-empty {
+  margin: 6px 0 0;
+  color: var(--homeward-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.homeward-admin-shell .homeward-brief-head .homeward-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.homeward-admin-shell .homeward-brief-head .homeward-eyebrow svg {
+  width: 14px;
+  height: 14px;
+}
+.homeward-admin-shell .homeward-brief-result {
+  margin-top: 14px;
+  border-top: 1px solid var(--ui-color-surface-muted);
+  padding-top: 12px;
+}
+.homeward-admin-shell .homeward-brief-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.homeward-admin-shell .homeward-brief-meta {
+  margin: 10px 0 0;
+  color: var(--homeward-muted);
+  font-size: 12px;
+}
+.homeward-admin-shell .homeward-brief-error {
+  margin: 12px 0 0;
+  color: var(--ui-color-danger);
+  font-size: 13px;
+}
+.homeward-admin-shell .homeward-batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 24px 12px;
+  border: 1px solid color-mix(in oklab, var(--ui-color-primary) 30%, var(--ui-color-border));
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--ui-color-primary) 6%, var(--ui-color-surface));
+  padding: 8px 12px;
+}
+.homeward-admin-shell .homeward-batch-count {
+  font-size: 13px;
+  color: var(--homeward-muted);
+}
+.homeward-admin-shell .homeward-batch-count strong {
+  color: var(--homeward-ink);
+}
+.homeward-admin-shell .homeward-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.homeward-admin-shell .homeward-list-selectbar {
+  display: flex;
+  align-items: center;
+  padding: 0 24px 6px;
+}
+.homeward-admin-shell .homeward-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--homeward-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.homeward-admin-shell .homeward-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--homeward-primary);
+}
+.homeward-admin-shell .homeward-row-check {
+  align-self: flex-start;
+  padding-top: 4px;
+}
+.homeward-admin-shell .homeward-case-row {
+  align-items: flex-start;
+}
+.homeward-admin-shell .homeward-source-chip,
+.homeward-admin-shell .homeward-info-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--ui-color-surface-muted);
+  color: var(--ui-color-foreground-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.homeward-admin-shell .homeward-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.homeward-admin-shell .homeward-priority-badge.is-high {
+  background: color-mix(in oklab, var(--ui-color-danger) 14%, transparent);
+  color: var(--ui-color-danger);
+}
+.homeward-admin-shell .homeward-priority-badge.is-medium {
+  background: color-mix(in oklab, var(--ui-color-warning) 15%, transparent);
+  color: var(--ui-color-warning);
+}
+.homeward-admin-shell .homeward-priority-badge.is-low {
+  background: var(--ui-color-surface-muted);
+  color: var(--ui-color-foreground-secondary);
+}
+.homeward-admin-shell .homeward-clue-ai-summary {
+  margin: 4px 0;
+  border-left: 2px solid var(--ui-color-primary);
+  padding-left: 8px;
+  color: var(--ui-color-foreground-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.homeward-admin-shell .homeward-clue-ai-summary strong {
+  margin-right: 6px;
+  color: var(--homeward-ink);
+}
+.homeward-admin-shell .homeward-ai-summary {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.homeward-admin-shell .homeward-ai-summary p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.homeward-admin-shell .homeward-editor-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.homeward-admin-shell .homeward-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.homeward-admin-shell .homeward-checklist-title {
+  margin-right: 2px;
+  color: var(--homeward-muted);
+  font-weight: 600;
+}
+.homeward-admin-shell .homeward-checklist-item {
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: color-mix(in oklab, var(--ui-color-danger) 9%, transparent);
+  color: var(--ui-color-foreground-secondary);
+}
+.homeward-admin-shell .homeward-checklist-item.is-ready {
+  background: color-mix(in oklab, var(--ui-color-success) 13%, transparent);
+  color: var(--ui-color-success);
+}
+.homeward-admin-shell .homeward-duplicate-panel,
+.homeward-admin-shell .homeward-ai-panel {
+  border: 1px solid var(--ui-color-border);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--ui-color-surface-muted) 36%, var(--ui-color-surface));
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+.homeward-admin-shell .homeward-duplicate-head,
+.homeward-admin-shell .homeward-ai-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.homeward-admin-shell .homeward-ai-head p {
+  margin: 4px 0 0;
+  color: var(--homeward-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.homeward-admin-shell .homeward-ai-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+.homeward-admin-shell .homeward-ai-head strong svg {
+  width: 15px;
+  height: 15px;
+}
+.homeward-admin-shell .homeward-duplicate-head button,
+.homeward-admin-shell .homeward-ai-suggestion button,
+.homeward-admin-shell .homeward-inline-copy {
+  border: 1px solid var(--ui-color-border);
+  border-radius: 8px;
+  background: var(--ui-color-surface);
+  color: var(--ui-color-foreground-secondary);
+  padding: 4px 9px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.homeward-admin-shell .homeward-duplicate-head button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.homeward-admin-shell .homeward-duplicate-hint,
+.homeward-admin-shell .homeward-duplicate-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--homeward-muted);
+}
+.homeward-admin-shell .homeward-duplicate-error {
+  color: var(--ui-color-danger);
+}
+.homeward-admin-shell .homeward-duplicate-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.homeward-admin-shell .homeward-duplicate-list li {
+  border-left: 2px solid var(--ui-color-warning);
+  padding-left: 8px;
+}
+.homeward-admin-shell .homeward-duplicate-list small {
+  display: block;
+  color: var(--homeward-muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.homeward-admin-shell .homeward-duplicate-list p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--ui-color-foreground-secondary);
+}
+.homeward-admin-shell .homeward-ai-score {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.homeward-admin-shell .homeward-ai-score-track {
+  flex: 1 1 120px;
+  max-width: 220px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ui-color-surface-muted);
+  overflow: hidden;
+}
+.homeward-admin-shell .homeward-ai-score-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-color-primary);
+}
+.homeward-admin-shell .homeward-ai-score small {
+  color: var(--homeward-muted);
+  font-size: 11px;
+}
+.homeward-admin-shell .homeward-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.homeward-admin-shell .homeward-ai-chips span {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: color-mix(in oklab, var(--ui-color-warning) 12%, transparent);
+  color: var(--ui-color-foreground-secondary);
+  font-size: 11px;
+}
+.homeward-admin-shell .homeward-ai-list {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.homeward-admin-shell .homeward-ai-list strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.homeward-admin-shell .homeward-ai-list ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ui-color-foreground-secondary);
+  line-height: 1.6;
+}
+.homeward-admin-shell .homeward-ai-list.is-risk ul {
+  color: var(--ui-color-danger);
+}
+.homeward-admin-shell .homeward-ai-suggestion {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--ui-color-surface-muted);
+  padding-top: 8px;
+}
+.homeward-admin-shell .homeward-ai-suggestion small {
+  color: var(--homeward-muted);
+  font-size: 11px;
+}
+.homeward-admin-shell .homeward-ai-suggestion p {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.homeward-admin-shell .homeward-ai-message {
+  margin: 8px 0 0;
+  color: var(--ui-color-success);
+  font-size: 12px;
+}
+.homeward-admin-shell .homeward-cover-preview {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 150px;
+  margin-bottom: 10px;
+  border: 1px dashed var(--ui-color-border);
+  border-radius: 10px;
+  background: var(--ui-color-surface-muted);
+  color: var(--homeward-muted);
+  font-size: 12px;
+  overflow: hidden;
+}
+.homeward-admin-shell .homeward-cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.homeward-admin-shell .homeward-batch-result-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.homeward-admin-shell .homeward-batch-thumb {
+  width: 42px;
+  height: 52px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--ui-color-surface-muted);
+}
+.homeward-admin-shell .homeward-batch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.homeward-admin-shell .homeward-batch-result-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.homeward-admin-shell .homeward-import-site-hint {
+  margin: -4px 0 10px;
+  color: var(--homeward-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.homeward-admin-shell .homeward-panel-message {
+  margin: 8px 24px;
+  color: var(--ui-color-success);
+  font-size: 13px;
+}
+.homeward-admin-shell .homeward-list-toolbar {
+  flex-wrap: wrap;
+}
+.homeward-admin-shell .homeward-status-badge.is-accepted {
+  background: color-mix(in oklab, var(--ui-color-success) 14%, transparent);
+  color: var(--ui-color-success);
+}
+.homeward-admin-shell .homeward-status-badge.is-rejected {
+  background: var(--ui-color-surface-muted);
+  color: var(--ui-color-foreground-secondary);
+}
+.homeward-admin-shell .homeward-status-badge.is-converting {
+  background: color-mix(in oklab, var(--ui-color-warning) 14%, transparent);
+  color: var(--ui-color-warning);
+}
+.homeward-admin-shell .homeward-inline-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+}
+.homeward-admin-shell .homeward-inline-copy svg {
+  width: 12px;
+  height: 12px;
+}
+.homeward-admin-shell .homeward-copy-message {
+  color: var(--ui-color-success);
+  font-size: 12px;
+}
+.homeward-admin-shell .homeward-batch-import-results li {
+  align-items: flex-start;
+}
+@media (max-width: 820px) {
+  .homeward-admin-shell .homeward-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .homeward-admin-shell .homeward-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homeward-admin-shell .homeward-batch-bar,
+  .homeward-admin-shell .homeward-list-selectbar {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+  .homeward-admin-shell .homeward-list-selectbar {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .homeward-admin-shell .homeward-ai-suggestion {
+    flex-direction: column;
+  }
+  .homeward-admin-shell .homeward-admin-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .homeward-admin-shell .homeward-admin-tabs {
+    width: 100%;
+    overflow-x: auto;
   }
 }

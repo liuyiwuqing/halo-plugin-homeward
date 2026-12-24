@@ -5,6 +5,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import run.halo.app.extension.ListOptions;
 import run.halo.app.extension.ListResult;
@@ -12,7 +13,9 @@ import run.halo.app.extension.Metadata;
 import run.halo.app.extension.MetadataUtil;
 import run.halo.app.extension.PageRequestImpl;
 import run.halo.app.extension.ReactiveExtensionClient;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.enums.CaseStatus;
+import site.muyin.homeward.model.BatchCaseStatusResult;
 import site.muyin.homeward.model.MissingPersonCasePublicVO;
 import site.muyin.homeward.model.MissingPersonCaseVO;
 import site.muyin.homeward.model.WidgetResponse;
@@ -24,7 +27,11 @@ import site.muyin.homeward.setting.HomewardPublicSettings;
 import site.muyin.homeward.support.HomewardNames;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import static run.halo.app.extension.index.query.Queries.equal;
 import static run.halo.app.extension.index.query.Queries.isNull;
@@ -36,6 +43,8 @@ public class MissingPersonCaseServiceImpl implements MissingPersonCaseService {
     private final ReactiveExtensionClient client;
 
     private final HomewardPublicSettings publicSettings;
+
+    private final Optional<HomewardAiAssistService> aiAssistService;
 
     @Override
     public Mono<ListResult<MissingPersonCasePublicVO>> listForPublic(MissingPersonCasePublicQuery query) {
@@ -106,6 +115,62 @@ public class MissingPersonCaseServiceImpl implements MissingPersonCaseService {
     }
 
     @Override
+    public Mono<BatchCaseStatusResult> batchUpdateStatus(List<String> names, CaseStatus status) {
+        if (status == null) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "状态不能为空"));
+        }
+        if (names == null) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择要处理的案例"));
+        }
+        var uniqueNames = new LinkedHashSet<String>();
+        for (String name : names) {
+            if (hasText(name)) {
+                uniqueNames.add(name.trim());
+            }
+        }
+        if (uniqueNames.isEmpty()) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择要处理的案例"));
+        }
+        if (uniqueNames.size() > 100) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "单次最多批量处理 100 个案例"));
+        }
+        return Flux.fromIterable(uniqueNames)
+            .concatMap(name -> updateStatus(name, status)
+                .map(item -> new BatchOutcome(name, true, null))
+                .onErrorResume(error -> Mono.just(new BatchOutcome(name, false,
+                    failureReason(error)))))
+            .collectList()
+            .map(outcomes -> {
+                int updated = 0;
+                var failed = new ArrayList<BatchCaseStatusResult.Failure>();
+                for (BatchOutcome outcome : outcomes) {
+                    if (outcome.success()) {
+                        updated++;
+                    } else {
+                        failed.add(new BatchCaseStatusResult.Failure(outcome.name(),
+                            outcome.message()));
+                    }
+                }
+                var result = new BatchCaseStatusResult();
+                result.setUpdated(updated);
+                result.setFailed(failed);
+                return result;
+            });
+    }
+
+    private static String failureReason(Throwable error) {
+        if (error instanceof ResponseStatusException response
+            && response.getReason() != null && !response.getReason().isBlank()) {
+            return response.getReason();
+        }
+        return "处理失败，请稍后重试";
+    }
+
+    private record BatchOutcome(String name, boolean success, String message) {
+    }
+
+    @Override
     public Mono<MissingPersonCaseVO> delete(String name) {
         return client.fetch(MissingPersonCase.class, name)
             .switchIfEmpty(Mono.error(notFound("寻亲案例不存在")))
@@ -137,12 +202,22 @@ public class MissingPersonCaseServiceImpl implements MissingPersonCaseService {
                         .pageSize(size)
                         .cases(java.util.List.of())
                         .publicPageUrl("/homeward")
+                        .publishedCases(0)
+                        .foundCases(0)
+                        .aiAssistEnabled(false)
                         .build());
                 }
                 var options = MissingPersonCasePublicQuery.publishedOptions();
                 var page = PageRequestImpl.of(1, size,
                     Sort.by("spec.priority").descending().and(Sort.by("spec.publishedAt").descending()));
-                return client.listBy(MissingPersonCase.class, options, page)
+                Mono<Boolean> aiAvailable = aiAssistService == null || aiAssistService.isEmpty()
+                    ? Mono.just(false)
+                    : aiAssistService.get().isAvailable().defaultIfEmpty(false).onErrorReturn(false);
+                return Mono.zip(
+                        client.listBy(MissingPersonCase.class, options, page),
+                        countByStatus(CaseStatus.PUBLISHED),
+                        countByStatus(CaseStatus.FOUND),
+                        aiAvailable)
                     .map(result -> WidgetResponse.builder()
                         .enabled(true)
                         .clueSubmissionEnabled(protection.clueSubmissionEnabledOrDefault())
@@ -152,9 +227,12 @@ public class MissingPersonCaseServiceImpl implements MissingPersonCaseService {
                         .subtitle(general.getPublicPageSubtitle())
                         .contactText(general.getContactText())
                         .publicPageUrl("/homeward")
-                        .cases(result.getItems().stream()
+                        .cases(result.getT1().getItems().stream()
                             .map(MissingPersonCasePublicVO::from)
                             .toList())
+                        .publishedCases(result.getT2())
+                        .foundCases(result.getT3())
+                        .aiAssistEnabled(Boolean.TRUE.equals(result.getT4()))
                         .build());
             });
     }

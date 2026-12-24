@@ -8,13 +8,17 @@
     <link rel="stylesheet" href="/plugins/homeward/assets/static/homeward/homeward-public.css" />
   </head>
   <body class="homeward-public-body">
-    <main class="homeward-section">
-      <div class="homeward-state">
-        <p>归航寻亲</p>
+    <main class="homeward-unavailable-page">
+      <section class="homeward-unavailable-card">
+        <div class="homeward-unavailable-brand" aria-hidden="true">归</div>
+        <p class="homeward-kicker">归航寻亲</p>
         <h1 th:text="${pageTitle}">案例暂不可查看</h1>
-        <span th:text="${pageMessage}">请稍后再试。</span>
-        <a class="homeward-link" href="/homeward">返回案例列表 →</a>
-      </div>
+        <p class="homeward-unavailable-message" th:text="${pageMessage}">请稍后再试。</p>
+        <div class="homeward-unavailable-actions">
+          <a class="homeward-button" href="/homeward">返回案例列表 <span aria-hidden="true">→</span></a>
+          <a class="homeward-button homeward-button--quiet" href="/">博客首页</a>
+        </div>
+      </section>
     </main>
   </body>
 </html>

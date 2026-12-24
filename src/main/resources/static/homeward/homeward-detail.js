@@ -8,17 +8,21 @@
     const incoming = new URLSearchParams(window.location.search);
     const context = new URLSearchParams();
     const keyword = (incoming.get('keyword') || '').trim();
+    const gender = (incoming.get('gender') || '').trim();
     const page = incoming.get('page') || '';
     if (keyword) context.set('keyword', keyword);
+    if (gender) context.set('gender', gender);
     if (/^\d+$/.test(page) && Number.isSafeInteger(Number(page)) && Number(page) > 1)
       context.set('page', page);
     if (back) back.href = '/homeward' + (context.size ? '?' + context : '');
     const url = safeUrl(root.dataset.caseUrl);
     const title = root.dataset.caseTitle;
     const copy = root.querySelector('[data-homeward-copy]');
+    const copyTextButton = root.querySelector('[data-homeward-copy-text]');
     const share = root.querySelector('[data-homeward-share]');
     const message = root.querySelector('[data-homeward-share-message]');
     const manual = root.querySelector('[data-homeward-manual-copy]');
+    const manualText = root.querySelector('[data-homeward-manual-text]');
     function manualCopy() {
       manual.hidden = false;
       const input = manual.querySelector('input');
@@ -26,6 +30,48 @@
       input.focus();
       input.select();
       message.textContent = '请手动复制下方链接。';
+    }
+    function shareTextContent() {
+      const person = (root.dataset.casePerson || '').trim();
+      const missingDate = (root.dataset.caseMissingDate || '').trim();
+      const location = (root.dataset.caseLocation || '').trim();
+      const summary = (root.dataset.caseSummary || '').trim();
+      const lines = [`【寻亲信息】${title || '寻亲档案'}`];
+      if (person) lines.push(`姓名：${person}`);
+      if (missingDate) lines.push(`失踪时间：${missingDate}`);
+      if (location) lines.push(`失踪地点：${location}`);
+      if (summary) lines.push(`情况摘要：${summary}`);
+      lines.push('请留意并转发，帮助 TA 早日回家。');
+      if (url) lines.push(`查看档案：${url}`);
+      return lines.join('\n');
+    }
+    function manualCopyText(text) {
+      if (!manualText) {
+        message.textContent = '复制失败，请手动复制转发文案：' + text;
+        return;
+      }
+      manualText.hidden = false;
+      const input = manualText.querySelector('textarea');
+      input.value = text;
+      input.focus();
+      input.select();
+      message.textContent = '请手动复制下方转发文案。';
+    }
+    if (copyTextButton) {
+      copyTextButton.addEventListener('click', async () => {
+        const text = shareTextContent();
+        try {
+          if (!navigator.clipboard?.writeText) {
+            manualCopyText(text);
+            return;
+          }
+          await navigator.clipboard.writeText(text);
+          if (manualText) manualText.hidden = true;
+          message.textContent = '转发文案已复制。';
+        } catch {
+          manualCopyText(text);
+        }
+      });
     }
     const qrToggle = root.querySelector('[data-homeward-qr-toggle]');
     const qrRegion = root.querySelector('[data-homeward-qr]');
@@ -107,6 +153,77 @@
         }
       });
     }
+
+    const lightbox = document.querySelector('[data-homeward-lightbox]');
+    if (lightbox) {
+      const lightboxImage = lightbox.querySelector('[data-homeward-lightbox-image]');
+      const lightboxCaption = lightbox.querySelector('[data-homeward-lightbox-caption]');
+      const lightboxClose = lightbox.querySelector('[data-homeward-lightbox-close]');
+      const lightboxPrev = lightbox.querySelector('[data-homeward-lightbox-prev]');
+      const lightboxNext = lightbox.querySelector('[data-homeward-lightbox-next]');
+      const lightboxBackdrop = lightbox.querySelector('[data-homeward-lightbox-backdrop]');
+      const photoLinks = Array.from(
+        new Set([
+          ...root.querySelectorAll('.homeward-case-photos a[href]'),
+          ...root.querySelectorAll('[data-homeward-photo]'),
+        ]),
+      ).filter((anchor) => anchor.querySelector('img'));
+      const photos = photoLinks.map((anchor) => {
+        const image = anchor.querySelector('img');
+        return {
+          src: image.getAttribute('src') || anchor.getAttribute('href') || '',
+          caption: image.getAttribute('alt') || '寻亲档案照片',
+          trigger: anchor,
+        };
+      });
+      let current = 0;
+      function showPhoto(index) {
+        if (!photos.length) return;
+        current = (index + photos.length) % photos.length;
+        const photo = photos[current];
+        lightboxImage.src = photo.src;
+        lightboxImage.alt = photo.caption;
+        lightboxCaption.textContent =
+          photos.length > 1 ? `${photo.caption}（${current + 1} / ${photos.length}）` : photo.caption;
+        if (lightboxPrev) lightboxPrev.hidden = photos.length <= 1;
+        if (lightboxNext) lightboxNext.hidden = photos.length <= 1;
+      }
+      function closeLightbox() {
+        if (lightbox.hidden) return;
+        const trigger = photos[current]?.trigger;
+        lightbox.hidden = true;
+        document.documentElement.classList.remove('homeward-lightbox-active');
+        if (trigger?.isConnected) trigger.focus();
+      }
+      photoLinks.forEach((anchor, index) => {
+        anchor.addEventListener('click', (event) => {
+          if (!photos.length) return;
+          event.preventDefault();
+          showPhoto(index);
+          lightbox.hidden = false;
+          document.documentElement.classList.add('homeward-lightbox-active');
+          const closeButton = lightbox.querySelector('[data-homeward-lightbox-close]');
+          if (closeButton) closeButton.focus();
+        });
+      });
+      lightboxClose?.addEventListener('click', closeLightbox);
+      lightboxBackdrop?.addEventListener('click', closeLightbox);
+      lightboxPrev?.addEventListener('click', () => showPhoto(current - 1));
+      lightboxNext?.addEventListener('click', () => showPhoto(current + 1));
+      document.addEventListener('keydown', (event) => {
+        if (lightbox.hidden) return;
+        if (event.key === 'Escape') {
+          closeLightbox();
+        } else if (event.key === 'ArrowLeft' && photos.length > 1) {
+          event.preventDefault();
+          showPhoto(current - 1);
+        } else if (event.key === 'ArrowRight' && photos.length > 1) {
+          event.preventDefault();
+          showPhoto(current + 1);
+        }
+      });
+    }
+
     const entry = root.querySelector('[data-homeward-clue-entry]');
     fetchJson(`${API}/widget?surface=page`)
       .then((settings) => {

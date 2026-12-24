@@ -27,11 +27,15 @@ import site.muyin.homeward.model.CaseImportBatchItem;
 import site.muyin.homeward.model.CaseImportBatchPreview;
 import site.muyin.homeward.model.CaseImportBatchRequest;
 import site.muyin.homeward.model.CaseImportPreview;
+import site.muyin.homeward.model.BatchCaseStatusRequest;
+import site.muyin.homeward.model.BatchCaseStatusResult;
 import site.muyin.homeward.model.CaseImportRequest;
+import site.muyin.homeward.model.DuplicateCheckRequest;
 import site.muyin.homeward.model.MissingPersonCaseVO;
 import site.muyin.homeward.query.MissingPersonCasePublicQuery;
 import site.muyin.homeward.query.MissingPersonCaseQuery;
 import site.muyin.homeward.scheme.MissingPersonCase;
+import site.muyin.homeward.service.CaseDuplicateDetector;
 import site.muyin.homeward.service.MissingPersonCaseService;
 
 import java.util.ArrayList;
@@ -52,6 +56,8 @@ public class MissingPersonCaseRoutes {
 
     private final CaseImportService caseImportService;
 
+    private final CaseDuplicateDetector duplicateDetector;
+
     public RouterFunction<ServerResponse> consoleRoutes() {
         return SpringdocRouteBuilder.route()
             .GET("/list", this::listForConsole, builder -> {
@@ -62,6 +68,24 @@ public class MissingPersonCaseRoutes {
                         .implementation(ListResult.generateGenericClass(MissingPersonCaseVO.class)));
                 MissingPersonCaseQuery.buildParameters(builder);
             })
+            .POST("/duplicates", this::duplicatesForConsole, builder -> builder
+                .operationId("homeward-case-duplicates")
+                .description("按来源链接、姓名、失踪日期、地点、籍贯和性别年龄检查疑似重复案例")
+                .tag(CONSOLE_TAG)
+                .requestBody(requestBodyBuilder().required(true)
+                    .content(contentBuilder().mediaType(MediaType.APPLICATION_JSON_VALUE)
+                        .schema(Builder.schemaBuilder()
+                            .implementation(DuplicateCheckRequest.class))))
+                .response(responseBuilder().implementation(List.class)))
+            .POST("/batch/status", this::batchStatusForConsole, builder -> builder
+                .operationId("homeward-case-batch-status")
+                .description("批量发布、标记找到或归档寻亲案例，逐条返回失败原因")
+                .tag(CONSOLE_TAG)
+                .requestBody(requestBodyBuilder().required(true)
+                    .content(contentBuilder().mediaType(MediaType.APPLICATION_JSON_VALUE)
+                        .schema(Builder.schemaBuilder()
+                            .implementation(BatchCaseStatusRequest.class))))
+                .response(responseBuilder().implementation(BatchCaseStatusResult.class)))
             .GET("/{name}", this::getForConsole, builder -> builder
                 .operationId("homeward-case-detail-for-console")
                 .description("寻亲案例详情")
@@ -349,6 +373,41 @@ public class MissingPersonCaseRoutes {
             return response.getReason();
         }
         return "解析失败，请检查文档内容或 AI 模型配置";
+    }
+
+    private Mono<ServerResponse> duplicatesForConsole(ServerRequest request) {
+        return request.bodyToMono(DuplicateCheckRequest.class)
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "请求内容不能为空")))
+            .flatMap(duplicateDetector::detect)
+            .flatMap(response -> ServerResponse.ok().bodyValue(response));
+    }
+
+    private Mono<ServerResponse> batchStatusForConsole(ServerRequest request) {
+        return request.bodyToMono(BatchCaseStatusRequest.class)
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "请求内容不能为空")))
+            .flatMap(body -> {
+                CaseStatus status = batchStatus(body.getAction());
+                if (status == null) {
+                    return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "批量操作无效，仅支持 publish、mark-found 或 archive"));
+                }
+                return service.batchUpdateStatus(body.getNames(), status);
+            })
+            .flatMap(response -> ServerResponse.ok().bodyValue(response));
+    }
+
+    private static CaseStatus batchStatus(String action) {
+        if (action == null) {
+            return null;
+        }
+        return switch (action.trim().toLowerCase(Locale.ROOT)) {
+            case "publish" -> CaseStatus.PUBLISHED;
+            case "mark-found" -> CaseStatus.FOUND;
+            case "archive" -> CaseStatus.ARCHIVED;
+            default -> null;
+        };
     }
 
     private Mono<ServerResponse> status(ServerRequest request, CaseStatus status) {

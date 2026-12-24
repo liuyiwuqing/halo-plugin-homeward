@@ -7,20 +7,24 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import run.halo.app.extension.ListOptions;
 import run.halo.app.extension.ListResult;
 import run.halo.app.extension.Metadata;
 import run.halo.app.extension.MetadataUtil;
 import run.halo.app.extension.PageRequestImpl;
 import run.halo.app.extension.ReactiveExtensionClient;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.enums.CaseStatus;
 import site.muyin.homeward.model.CaseApplicationRequest;
 import site.muyin.homeward.scheme.CaseApplication;
@@ -30,10 +34,12 @@ import site.muyin.homeward.support.HomewardRequestSupport;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CaseApplicationService {
     private static final String ORIGIN = "homeward.muyin.site/application";
     private final ReactiveExtensionClient client;
     private final HomewardPublicSettings settings;
+    private final Optional<HomewardAiAssistService> aiAssistService;
     // Bounded, expiring buckets. A restart resets this in-process abuse guard.
     private final Map<String, Bucket> buckets = new HashMap<>();
     private record Bucket(long hour, int count) { }
@@ -55,6 +61,7 @@ public class CaseApplicationService {
             item.getMetadata().setName("homeward-application-" + UUID.randomUUID());
             var spec = item.getSpec();
             spec.setPersonName(body.getPersonName().trim());
+            spec.setGender(trim(body.getGender()));
             spec.setMissingDate(trim(body.getMissingDate()));
             spec.setMissingLocation(body.getMissingLocation().trim());
             spec.setDescription(body.getDescription().trim());
@@ -65,8 +72,11 @@ public class CaseApplicationService {
             spec.setSubmittedAt(Instant.now());
             spec.setUpdatedAt(spec.getSubmittedAt());
             spec.setConsentAt(spec.getSubmittedAt());
-            return client.create(item).map(saved -> Map.of("status", "PENDING",
-                "message", "申请已提交，请等待管理员通过您留下的联系方式核实。资料审核前不会公开。"));
+            return client.create(item).flatMap(saved -> {
+                triggerApplicationReview(saved);
+                return Mono.just(Map.of("status", "PENDING",
+                    "message", "申请已提交，请等待管理员通过您留下的联系方式核实。资料审核前不会公开。"));
+            });
         });
     }
 
@@ -118,6 +128,7 @@ public class CaseApplicationService {
                 var target = draft.getSpec();
                 target.setSlug(slug);
                 target.setPersonName(source.getPersonName());
+                target.setGender(source.getGender());
                 target.setTitle(source.getPersonName() + "的寻亲信息");
                 target.setMissingDate(source.getMissingDate());
                 target.setMissingLocation(source.getMissingLocation());
@@ -143,6 +154,47 @@ public class CaseApplicationService {
             });
     }
 
+    public Mono<Boolean> aiAssistEnabled() {
+        if (aiAssistService == null || aiAssistService.isEmpty()) {
+            return Mono.just(false);
+        }
+        return aiAssistService.get().isAvailable().defaultIfEmpty(false).onErrorReturn(false);
+    }
+
+    public Mono<Long> countByStatus(CaseApplication.Status status) {
+        if (status == null) {
+            return Mono.error(error(HttpStatus.BAD_REQUEST, "申请状态不能为空"));
+        }
+        var options = ListOptions.builder()
+            .andQuery(equal("spec.status", status.name()))
+            .andQuery(isNull("metadata.deletionTimestamp"))
+            .build();
+        return client.listAll(CaseApplication.class, options, Sort.unsorted()).count();
+    }
+
+    private void triggerApplicationReview(CaseApplication application) {
+        if (aiAssistService == null || aiAssistService.isEmpty() || application == null
+            || application.getMetadata() == null) {
+            return;
+        }
+        String name = application.getMetadata().getName();
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        try {
+            Mono<Void> task = aiAssistService.get().reviewApplicationQuietly(name);
+            if (task != null) {
+                task.subscribeOn(Schedulers.boundedElastic())
+                    .subscribe(ignored -> { }, error -> log.warn(
+                        "Homeward AI application review trigger failed: cause={}",
+                        error.getClass().getSimpleName()));
+            }
+        } catch (Exception error) {
+            log.warn("Homeward AI application review trigger failed: cause={}",
+                error.getClass().getSimpleName());
+        }
+    }
+
     private synchronized void accept(String key) {
         long hour = Instant.now().getEpochSecond() / 3600;
         buckets.entrySet().removeIf(entry -> entry.getValue().hour() != hour);
@@ -156,6 +208,7 @@ public class CaseApplicationService {
     private static void validate(CaseApplicationRequest body) {
         if (body == null || !Boolean.TRUE.equals(body.getConsent())) throw error(HttpStatus.BAD_REQUEST, "请确认资料授权和联系核实说明");
         field(body.getPersonName(), 80, true, "寻亲人员姓名");
+        field(body.getGender(), 20, false, "性别");
         field(body.getMissingLocation(), 200, true, "失踪地点");
         field(body.getMissingDate(), 40, false, "失踪时间");
         field(body.getDescription(), 4000, true, "详细情况");

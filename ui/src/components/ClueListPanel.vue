@@ -42,6 +42,12 @@ const labels: Record<ClueStatus, string> = {
   INVALID: '无效',
 }
 
+const priorityLabels: Record<string, string> = {
+  HIGH: '高优先级',
+  MEDIUM: '中优先级',
+  LOW: '低优先级',
+}
+
 function updateKeyword(event: Event) {
   emit('update:keyword', (event.target as HTMLInputElement).value)
 }
@@ -104,9 +110,21 @@ function updateKeyword(event: Event) {
             >
               {{ labels[item.status || 'PENDING'] }}
             </span>
+            <span v-if="item.submitterRole" class="homeward-info-chip">
+              {{ item.submitterRole }}
+            </span>
+            <span
+              v-if="item.aiPriority"
+              :class="['homeward-priority-badge', `is-${item.aiPriority.toLowerCase()}`]"
+            >
+              {{ priorityLabels[item.aiPriority] || item.aiPriority }}
+            </span>
           </div>
           <p class="homeward-clue-contact">
             {{ item.submitterName || '匿名访客' }} · {{ item.contact || '未填写联系方式' }}
+          </p>
+          <p v-if="item.aiSummary" class="homeward-clue-ai-summary">
+            <strong>AI 摘要</strong>{{ item.aiSummary }}
           </p>
           <p class="homeward-clue-copy">{{ item.content || '访客未填写具体内容' }}</p>
           <span class="homeward-clue-location"

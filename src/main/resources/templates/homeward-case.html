@@ -26,67 +26,77 @@
             rel="stylesheet"
             href="/plugins/homeward/assets/static/homeward/homeward-poster.css"
         />
-      <link rel="stylesheet" href="/plugins/homeward/assets/static/homeward/homeward-receipt.css" />
-</head>
+        <link rel="stylesheet" href="/plugins/homeward/assets/static/homeward/homeward-receipt.css" />
+    </head>
     <body class="homeward-public-body">
         <a class="homeward-skip-link" href="#homeward-case-content">跳到寻亲档案</a>
         <main
             class="homeward-page homeward-case-page"
             id="homeward-case-content"
             tabindex="-1"
-            th:attr="data-case-slug=${caseData.slug},data-case-title=${caseData.title},data-case-url=${caseUrl}"
+            th:attr="data-case-slug=${caseData.slug},data-case-title=${caseData.title},data-case-url=${caseUrl},data-case-person=${caseData.personName ?: ''},data-case-missing-date=${caseData.missingDate ?: ''},data-case-location=${caseData.missingLocation ?: ''},data-case-summary=${caseData.physicalFeatures ?: (caseData.description ?: '')}"
         >
             <nav class="homeward-case-nav" aria-label="返回导航">
-                <a href="/homeward" data-homeward-back>← 全部寻亲档案</a><a href="/">博客首页</a>
+                <a class="homeward-pill-link" href="/homeward" data-homeward-back>← 全部寻亲档案</a>
+                <a class="homeward-pill-link" href="/">博客首页</a>
             </nav>
             <header class="homeward-case-heading">
                 <p class="homeward-kicker">归航寻亲 · 公开档案</p>
                 <h1 th:text="${caseData.title}">寻亲档案</h1>
-                <p class="homeward-case-dates">
-                    <span th:if="${!#strings.isEmpty(publishedDateText)}"
-                        >发布于
-                        <time
-                            th:text="${publishedDateText}"
-                            th:datetime="${caseData.publishedAt}"
-                        ></time></span
-                    ><span th:if="${!#strings.isEmpty(updatedDateText)}"
-                        >更新于
-                        <time
-                            th:text="${updatedDateText}"
-                            th:datetime="${caseData.updatedAt}"
-                        ></time
-                    ></span>
-                </p>
+                <div class="homeward-case-meta-row">
+                    <p class="homeward-case-dates">
+                        <span th:if="${!#strings.isEmpty(publishedDateText)}"
+                            >发布于
+                            <time
+                                th:text="${publishedDateText}"
+                                th:datetime="${caseData.publishedAt}"
+                            ></time></span
+                        ><span th:if="${!#strings.isEmpty(updatedDateText)}"
+                            >更新于
+                            <time
+                                th:text="${updatedDateText}"
+                                th:datetime="${caseData.updatedAt}"
+                            ></time
+                        ></span>
+                    </p>
+                    <span class="homeward-source-chip" th:if="${!#strings.isEmpty(caseData.sourceName)}">
+                        来源 · <span th:text="${caseData.sourceName}"></span>
+                    </span>
+                </div>
             </header>
             <div class="homeward-case-layout">
                 <section class="homeward-case-photos" aria-label="寻亲照片">
                     <a
+                        class="homeward-photo-main"
                         th:if="${!#strings.isEmpty(safeCoverImage)}"
                         th:href="${safeCoverImage}"
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label="在新窗口查看封面原图"
+                        aria-label="查看封面照片大图"
+                        data-homeward-photo
                         ><img
                             th:src="${safeCoverImage}"
                             th:alt="${caseData.personName + '的寻亲照片'}"
                     /></a>
-                    <p class="homeward-photo-empty" th:if="${#strings.isEmpty(safeCoverImage)}">
-                        暂无公开照片
-                    </p>
+                    <div class="homeward-photo-empty" th:if="${#strings.isEmpty(safeCoverImage)}">
+                        <span aria-hidden="true">归</span>
+                        <p>暂无公开照片</p>
+                    </div>
                     <div class="homeward-case-gallery" th:if="${!#lists.isEmpty(safeGallery)}">
                         <a
                             th:each="photo : ${safeGallery}"
                             th:href="${photo}"
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label="在新窗口查看相册原图"
+                            aria-label="查看补充照片大图"
+                            data-homeward-photo
                             ><img th:src="${photo}" alt="寻亲档案补充照片" loading="lazy"
                         /></a>
                     </div>
-                    <p>点击照片可查看原图，请勿裁剪或修改人物特征。</p>
+                    <p class="homeward-photo-hint">点击照片可查看大图，请勿裁剪或修改人物特征。</p>
                 </section>
-                <div>
-                    <section class="homeward-case-section" aria-labelledby="homeward-facts-title">
+                <div class="homeward-case-content">
+                    <section class="homeward-case-section homeward-case-facts-card" aria-labelledby="homeward-facts-title">
                         <h2 id="homeward-facts-title">基本信息</h2>
                         <dl class="homeward-case-facts">
                             <div>
@@ -141,7 +151,7 @@
                             th:text="${caseData.description ?: '暂未补充详细说明。'}"
                         ></p>
                     </section>
-                    <section class="homeward-case-section">
+                    <section class="homeward-case-section homeward-source-card">
                         <h2>信息来源</h2>
                         <p th:text="${caseData.sourceName ?: '暂未注明来源'}"></p>
                         <a
@@ -162,69 +172,97 @@
                 </div>
             </div>
             <section class="homeward-case-actions" aria-label="帮助寻亲">
-                <div data-homeward-clue-entry><p role="status">正在确认线索提交服务…</p></div>
-                <div class="homeward-share-actions">
-                    <button type="button" data-homeward-copy>复制档案链接</button
-                    ><button type="button" data-homeward-share hidden>分享这份档案</button>
-                    <button
-                        type="button"
-                        data-homeward-poster-generate
-                        aria-controls="homeward-poster-preview"
-                    >
-                        生成分享海报
-                    </button>
-                    <button
-                        type="button"
-                        data-homeward-qr-toggle
-                        aria-expanded="false"
-                        aria-controls="homeward-qrcode"
-                    >
-                        显示二维码
-                    </button>
+                <div class="homeward-clue-cta" data-homeward-clue-entry>
+                    <p role="status">正在确认线索提交服务…</p>
                 </div>
-                <section
-                    id="homeward-qrcode"
-                    class="homeward-qrcode"
-                    data-homeward-qr
-                    hidden
-                    aria-labelledby="homeward-qrcode-title"
-                >
-                    <h2 id="homeward-qrcode-title">扫码查看这份档案</h2>
-                    <div data-homeward-qr-image></div>
-                    <p>二维码指向档案原始链接，请转发前核对来源与更新时间。</p>
-                    <button type="button" data-homeward-qr-close>关闭二维码</button>
-                </section>
-                <p data-homeward-share-message role="status" aria-live="polite"></p>
-                <p
-                    class="homeward-poster-message"
-                    data-homeward-poster-message
-                    role="status"
-                    aria-live="polite"
-                ></p>
-                <section
-                    id="homeward-poster-preview"
-                    class="homeward-poster-preview"
-                    data-homeward-poster-preview
-                    hidden
-                    aria-labelledby="homeward-poster-title"
-                >
-                    <h2 id="homeward-poster-title">分享海报预览</h2>
-                    <p>
-                        请核对公开信息后再分享。手机可长按图片保存；海报是生成时的快照，请扫码查看最新状态。
-                    </p>
-                    <img data-homeward-poster-image alt="寻亲分享海报预览" />
-                    <div class="homeward-poster-controls">
-                        <a data-homeward-poster-download>下载 PNG 海报</a
-                        ><button type="button" data-homeward-poster-close>关闭预览</button>
+                <div class="homeward-share-panel">
+                    <div class="homeward-share-panel__head">
+                        <div>
+                            <span class="homeward-kicker">让更多人看见</span>
+                            <h2>分享这份档案</h2>
+                        </div>
+                        <div class="homeward-share-actions">
+                            <button type="button" class="homeward-button" data-homeward-copy>
+                                复制档案链接
+                            </button>
+                            <button type="button" class="homeward-button" data-homeward-copy-text>
+                                复制转发文案
+                            </button>
+                            <button type="button" class="homeward-button" data-homeward-share hidden>
+                                分享这份档案
+                            </button>
+                            <button
+                                type="button"
+                                class="homeward-button homeward-button--quiet"
+                                data-homeward-poster-generate
+                                aria-controls="homeward-poster-preview"
+                            >
+                                生成分享海报
+                            </button>
+                            <button
+                                type="button"
+                                class="homeward-button homeward-button--quiet"
+                                data-homeward-qr-toggle
+                                aria-expanded="false"
+                                aria-controls="homeward-qrcode"
+                            >
+                                显示二维码
+                            </button>
+                        </div>
                     </div>
-                </section>
-                <label class="homeward-manual-copy" data-homeward-manual-copy hidden
-                    >请长按或选中下方链接复制<input
-                        type="text"
-                        readonly
-                        th:value="${caseUrl}"
-                        aria-label="档案分享链接"
-                /></label>
+                    <section
+                        id="homeward-qrcode"
+                        class="homeward-qrcode"
+                        data-homeward-qr
+                        hidden
+                        aria-labelledby="homeward-qrcode-title"
+                    >
+                        <h3 id="homeward-qrcode-title">扫码查看这份档案</h3>
+                        <div data-homeward-qr-image></div>
+                        <p>二维码指向档案原始链接，请转发前核对来源与更新时间。</p>
+                        <button type="button" class="homeward-button homeward-button--quiet" data-homeward-qr-close>
+                            关闭二维码
+                        </button>
+                    </section>
+                    <p data-homeward-share-message role="status" aria-live="polite"></p>
+                    <p
+                        class="homeward-poster-message"
+                        data-homeward-poster-message
+                        role="status"
+                        aria-live="polite"
+                    ></p>
+                    <section
+                        id="homeward-poster-preview"
+                        class="homeward-poster-preview"
+                        data-homeward-poster-preview
+                        hidden
+                        aria-labelledby="homeward-poster-title"
+                    >
+                        <h3 id="homeward-poster-title">分享海报预览</h3>
+                        <p>
+                            请核对公开信息后再分享。手机可长按图片保存；海报是生成时的快照，请扫码查看最新状态。
+                        </p>
+                        <img data-homeward-poster-image alt="寻亲分享海报预览" />
+                        <div class="homeward-poster-controls">
+                            <a data-homeward-poster-download>下载 PNG 海报</a
+                            ><button type="button" data-homeward-poster-close>关闭预览</button>
+                        </div>
+                    </section>
+                    <label class="homeward-manual-copy" data-homeward-manual-copy hidden
+                        >请长按或选中下方链接复制<input
+                            type="text"
+                            readonly
+                            th:value="${caseUrl}"
+                            aria-label="档案分享链接"
+                    /></label>
+                    <label class="homeward-manual-copy" data-homeward-manual-text hidden
+                        >请长按或选中下方文案复制<textarea
+                            readonly
+                            rows="4"
+                            aria-label="公益转发文案"
+                        ></textarea>
+                    </label>
+                </div>
             </section>
             <noscript
                 ><p>
@@ -232,6 +270,51 @@
                 </p></noscript
             >
         </main>
+        <div
+            class="homeward-lightbox"
+            data-homeward-lightbox
+            hidden
+            role="dialog"
+            aria-modal="true"
+            aria-label="查看寻亲照片"
+        >
+            <button
+                class="homeward-lightbox__backdrop"
+                type="button"
+                aria-label="关闭照片预览"
+                data-homeward-lightbox-backdrop
+            ></button>
+            <div class="homeward-lightbox__panel">
+                <button
+                    class="homeward-lightbox__close"
+                    type="button"
+                    aria-label="关闭照片预览"
+                    data-homeward-lightbox-close
+                >
+                    ×
+                </button>
+                <button
+                    class="homeward-lightbox__nav is-prev"
+                    type="button"
+                    aria-label="上一张照片"
+                    data-homeward-lightbox-prev
+                >
+                    ‹
+                </button>
+                <figure class="homeward-lightbox__figure">
+                    <img data-homeward-lightbox-image alt="寻亲照片预览" />
+                    <figcaption data-homeward-lightbox-caption></figcaption>
+                </figure>
+                <button
+                    class="homeward-lightbox__nav is-next"
+                    type="button"
+                    aria-label="下一张照片"
+                    data-homeward-lightbox-next
+                >
+                    ›
+                </button>
+            </div>
+        </div>
         <script defer src="/plugins/homeward/assets/static/homeward/homeward-common.js"></script>
         <script defer src="/plugins/homeward/assets/static/homeward/homeward-clue.js"></script>
         <script defer src="/plugins/homeward/assets/static/homeward/vendor/qrcode.js"></script>

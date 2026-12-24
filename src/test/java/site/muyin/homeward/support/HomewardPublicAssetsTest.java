@@ -42,6 +42,41 @@ class HomewardPublicAssetsTest {
     }
 
     @Test
+    void publicTemplatesAndScriptsExposeV2InteractionHooks() throws Exception {
+        try (var page = getClass().getResourceAsStream("/templates/homeward.html");
+             var casePage = getClass().getResourceAsStream("/templates/homeward-case.html");
+             var application = getClass().getResourceAsStream("/templates/homeward-application.html");
+             var receipt = getClass().getResourceAsStream("/templates/homeward-receipt.html");
+             var publicScript = getClass().getResourceAsStream(
+                 "/static/homeward/homeward-public.js");
+             var clueScript = getClass().getResourceAsStream(
+                 "/static/homeward/homeward-clue.js");
+             var detailScript = getClass().getResourceAsStream(
+                 "/static/homeward/homeward-detail.js")) {
+            assertThat(page).isNotNull();
+            String pageHtml = new String(page.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(pageHtml).contains("data-homeward-stats");
+            String caseHtml = new String(casePage.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(caseHtml).contains("data-case-person", "data-homeward-copy-text",
+                "data-homeward-lightbox");
+            String applicationHtml = new String(application.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(applicationHtml).contains("name=\"gender\"", "data-application-ai",
+                "data-application-success");
+            String receiptHtml = new String(receipt.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(receiptHtml).contains("data-receipt-steps", "data-receipt-invalid-note");
+            String publicJs = new String(publicScript.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(publicJs).contains("data-homeward-gender", "gender",
+                "publishedCases", "foundCases");
+            String clueJs = new String(clueScript.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(clueJs).contains("submitterRole", "/assist/organize",
+                "data-homeward-clue-ai", "data-homeward-char-count");
+            String detailJs = new String(detailScript.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(detailJs).contains("data-homeward-copy-text", "data-homeward-lightbox",
+                "ArrowLeft", "ArrowRight");
+        }
+    }
+
+    @Test
     void clueSubmissionUsesAnAccessibleDismissibleDialog() throws Exception {
         try (var input = getClass().getResourceAsStream(
             "/static/homeward/homeward-clue.js")) {

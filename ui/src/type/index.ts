@@ -42,6 +42,7 @@ export interface ClueReportVO {
   caseSlug?: string
   caseTitle?: string
   submitterName?: string
+  submitterRole?: string
   contact?: string
   content?: string
   location?: string
@@ -53,6 +54,13 @@ export interface ClueReportVO {
   submittedAt?: string
   updatedAt?: string
   processingHistory?: ClueProcessingRecord[]
+  aiSummary?: string
+  aiTags?: string[]
+  aiPriority?: 'HIGH' | 'MEDIUM' | 'LOW'
+  aiSuggestedReply?: string
+  aiSuggestedProcessNote?: string
+  aiAnalyzedAt?: string
+  aiModelName?: string
 }
 
 export interface ListResult<T> {
@@ -67,6 +75,28 @@ export interface DashboardStats {
   publishedCases: number
   foundCases: number
   pendingClues: number
+  pendingApplications: number
+  draftCases: number
+}
+
+export interface AutoImportRunSummary {
+  trigger?: string
+  startedAt?: string
+  finishedAt?: string
+  imported: number
+  markedFound: number
+  failed: number
+  errors?: string[]
+}
+
+export interface AutoImportStatus {
+  enabled: boolean
+  intervalMinutes: number
+  maxPerRun: number
+  autoPublish: boolean
+  running: boolean
+  lastRun?: AutoImportRunSummary | null
+  nextRunAt?: string | null
 }
 
 export interface MissingPersonCasePayload {
@@ -110,4 +140,76 @@ export interface CaseImportBatchPreview {
   items: CaseImportBatchItem[]
   succeeded: number
   failed: number
+}
+
+export interface DuplicateCandidate {
+  name?: string
+  slug?: string
+  title?: string
+  personName?: string
+  status?: string
+  score: number
+  reasons: string[]
+}
+
+export interface DuplicateCheckRequest {
+  name?: string
+  title?: string
+  personName?: string
+  gender?: string
+  birthDate?: string
+  missingDate?: string
+  missingAge?: number
+  currentAge?: number
+  missingLocation?: string
+  hometown?: string
+  sourceUrl?: string
+}
+
+export interface BatchCaseStatusResult {
+  updated: number
+  failed: Array<{ name: string; message: string }>
+}
+
+export interface CaseAiReview {
+  qualityScore: number
+  missingFields: string[]
+  tips: string[]
+  riskWarnings: string[]
+  summary?: string
+  suggestedTitle?: string
+  suggestedDescription?: string
+  shareText?: string
+  modelName?: string
+  generatedAt?: string
+  aiGenerated: boolean
+}
+
+export interface ClueAiInsight {
+  clueName?: string
+  summary?: string
+  tags?: string[]
+  priority?: 'HIGH' | 'MEDIUM' | 'LOW'
+  suggestedReply?: string
+  suggestedProcessNote?: string
+  modelName?: string
+  analyzedAt?: string
+}
+
+export interface ApplicationAiReview {
+  applicationName?: string
+  summary?: string
+  tags?: string[]
+  riskWarnings?: string[]
+  duplicateHints?: string[]
+  suggestedNote?: string
+  suggestedReply?: string
+  modelName?: string
+  analyzedAt?: string
+}
+
+export interface AiOverviewBrief {
+  brief: string
+  modelName?: string
+  generatedAt?: string
 }

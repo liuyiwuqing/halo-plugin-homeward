@@ -1,18 +1,22 @@
 package site.muyin.homeward.service.impl;
 
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import run.halo.app.extension.ListOptions;
 import run.halo.app.extension.ListResult;
 import run.halo.app.extension.Metadata;
 import run.halo.app.extension.MetadataUtil;
 import run.halo.app.extension.PageRequestImpl;
 import run.halo.app.extension.ReactiveExtensionClient;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.enums.ClueStatus;
 import site.muyin.homeward.model.ClueReportVO;
 import site.muyin.homeward.model.ClueStatusUpdateRequest;
@@ -37,6 +41,7 @@ import static run.halo.app.extension.index.query.Queries.equal;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ClueReportServiceImpl implements ClueReportService {
 
     private final ReactiveExtensionClient client;
@@ -46,6 +51,8 @@ public class ClueReportServiceImpl implements ClueReportService {
     private final ClueProtectionService protectionService;
 
     private final ClueSubmittedNotifyService notifyService;
+
+    private final Optional<HomewardAiAssistService> aiAssistService;
 
     @Override
     public Mono<ListResult<ClueReportVO>> listForConsole(ClueReportQuery query) {
@@ -142,11 +149,14 @@ public class ClueReportServiceImpl implements ClueReportService {
                     HomewardRequestSupport.userAgent(serverRequest), ReceiptSupport.hashToken(token))
                     .flatMap(clue -> notifyService.notifySubmitted(clue)
                         .onErrorResume(error -> Mono.empty())
-                        .thenReturn(ClueSubmitResult.builder()
-                            .status(clue.getSpec().getStatus().name())
-                            .message("线索已提交，请保存回执凭证以查询处理进度")
-                            .receiptToken(token)
-                            .build()));
+                        .then(Mono.defer(() -> {
+                            triggerClueAnalysis(clue);
+                            return Mono.just(ClueSubmitResult.builder()
+                                .status(clue.getSpec().getStatus().name())
+                                .message("线索已提交，请保存回执凭证以查询处理进度")
+                                .receiptToken(token)
+                                .build());
+                        })));
             });
     }
 
@@ -160,6 +170,11 @@ public class ClueReportServiceImpl implements ClueReportService {
 
     private Mono<ClueReport> createClue(MissingPersonCase caseItem, ClueSubmitRequest request,
                                         String ipHash, String userAgent, String receiptTokenHash) {
+        String submitterRole = trimToNull(request.getSubmitterRole());
+        if (submitterRole != null && submitterRole.length() > 40) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "提交人身份不能超过 40 个字符"));
+        }
         var clue = new ClueReport();
         clue.setMetadata(new Metadata());
         clue.getMetadata().setName(ClueReport.EXTENSION_NAME_PREFIX + HomewardNames.randomSuffix());
@@ -169,6 +184,7 @@ public class ClueReportServiceImpl implements ClueReportService {
         spec.setCaseSlug(caseItem.getSpec().getSlug());
         spec.setCaseTitle(caseItem.getSpec().getTitle());
         spec.setSubmitterName(trimToNull(request.getSubmitterName()));
+        spec.setSubmitterRole(submitterRole);
         spec.setContact(trimToNull(request.getContact()));
         spec.setContent(trimToNull(request.getContent()));
         spec.setLocation(trimToNull(request.getLocation()));
@@ -191,6 +207,29 @@ public class ClueReportServiceImpl implements ClueReportService {
             .flatMap(result -> result.getItems().stream().findFirst()
                 .map(Mono::just)
                 .orElseGet(() -> Mono.error(notFound("寻亲案例不存在或未发布"))));
+    }
+
+    private void triggerClueAnalysis(ClueReport clue) {
+        if (aiAssistService == null || aiAssistService.isEmpty() || clue == null
+            || clue.getMetadata() == null) {
+            return;
+        }
+        String name = clue.getMetadata().getName();
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        try {
+            Mono<Void> task = aiAssistService.get().analyzeClueQuietly(name);
+            if (task != null) {
+                task.subscribeOn(Schedulers.boundedElastic())
+                    .subscribe(ignored -> { }, error -> log.warn(
+                        "Homeward AI clue analysis trigger failed: cause={}",
+                        error.getClass().getSimpleName()));
+            }
+        } catch (Exception error) {
+            log.warn("Homeward AI clue analysis trigger failed: cause={}",
+                error.getClass().getSimpleName());
+        }
     }
 
     private static ResponseStatusException notFound(String message) {
