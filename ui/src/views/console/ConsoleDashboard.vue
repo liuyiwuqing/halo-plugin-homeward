@@ -13,6 +13,7 @@ import RiWindowLine from '~icons/ri/window-line'
 import {
   deleteCase,
   deleteClue,
+  getAutoImportStatus,
   getDashboardStats,
   listCases,
   listClues,
@@ -20,11 +21,13 @@ import {
   previewCaseImportBatch,
   previewCaseImportDocument,
   previewCaseImportDocuments,
+  runAutoImport,
   saveCase,
   updateCaseStatus,
   updateClueStatus,
 } from '@/api'
 import type {
+  AutoImportStatus,
   CaseImportBatchItem,
   CaseImportBatchPreview,
   CaseImportBatchRequest,
@@ -84,6 +87,17 @@ const stats = ref<DashboardStats>({
   foundCases: 0,
   pendingClues: 0,
 })
+const autoImportStatus = ref<AutoImportStatus | null>(null)
+const autoImportLoading = ref(false)
+const autoImportRunning = ref(false)
+const autoImportError = ref('')
+let autoImportRequestId = 0
+const autoImportBusy = computed(
+  () =>
+    autoImportLoading.value ||
+    autoImportRunning.value ||
+    Boolean(autoImportStatus.value?.running),
+)
 
 const caseEditorVisible = ref(false)
 const editingCase = ref<MissingPersonCaseVO | null>(null)
@@ -206,9 +220,41 @@ async function refreshStats() {
   }
 }
 
+async function refreshAutoImport() {
+  const requestId = ++autoImportRequestId
+  autoImportLoading.value = true
+  autoImportError.value = ''
+  try {
+    const result = await getAutoImportStatus()
+    if (requestId === autoImportRequestId) autoImportStatus.value = result
+  } catch (error) {
+    if (requestId === autoImportRequestId) {
+      autoImportError.value = error instanceof Error ? error.message : '自动导入状态加载失败'
+    }
+  } finally {
+    if (requestId === autoImportRequestId) autoImportLoading.value = false
+  }
+}
+
+async function syncAutoImport() {
+  if (autoImportBusy.value) return
+  autoImportRunning.value = true
+  autoImportError.value = ''
+  try {
+    const summary = await runAutoImport()
+    await Promise.all([refreshAutoImport(), refreshStats(), refreshCases()])
+    setMessage(`同步完成：导入 ${summary.imported ?? 0} 条，标记找到 ${summary.markedFound ?? 0} 条`)
+  } catch (error) {
+    autoImportError.value = error instanceof Error ? error.message : '自动导入失败，请稍后重试'
+    setMessage(autoImportError.value)
+  } finally {
+    autoImportRunning.value = false
+  }
+}
+
 async function refreshAll() {
   loadError.value = ''
-  await Promise.all([refreshStats(), refreshCases(), refreshClues()])
+  await Promise.all([refreshStats(), refreshCases(), refreshClues(), refreshAutoImport()])
 }
 
 function searchCases() {
@@ -595,8 +641,12 @@ onMounted(refreshAll)
           <DashboardOverview
             v-if="activeTab === 'overview'"
             :stats="stats"
+            :auto-import="autoImportStatus"
+            :auto-import-busy="autoImportBusy"
+            :auto-import-error="autoImportError"
             @create="createCase"
             @navigate="navigateOverview"
+            @sync-auto-import="syncAutoImport"
           />
 
           <CaseListPanel

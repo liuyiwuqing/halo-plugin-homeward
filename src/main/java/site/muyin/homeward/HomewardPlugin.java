@@ -1,5 +1,6 @@
 package site.muyin.homeward;
 
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.stereotype.Component;
 import run.halo.app.extension.Scheme;
 import run.halo.app.extension.SchemeManager;
@@ -17,6 +18,7 @@ import site.muyin.homeward.scheme.MissingPersonCase;
  * @since 1.0.0
  */
 @Component
+@EnableScheduling
 public class HomewardPlugin extends BasePlugin {
 
     private final SchemeManager schemeManager;

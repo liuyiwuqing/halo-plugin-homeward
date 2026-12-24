@@ -1,5 +1,7 @@
 import { axiosInstance } from '@halo-dev/api-client'
 import type {
+  AutoImportRunSummary,
+  AutoImportStatus,
   CaseImportBatchPreview,
   CaseImportBatchRequest,
   CaseImportPreview,
@@ -107,5 +109,17 @@ export async function deleteClue(name: string) {
 
 export async function getDashboardStats() {
   const { data } = await axiosInstance.get<DashboardStats>(`${CONSOLE_BASE}/dashboard/stats`)
+  return data
+}
+
+export async function getAutoImportStatus() {
+  const { data } = await axiosInstance.get<AutoImportStatus>(`${CONSOLE_BASE}/auto-import/status`)
+  return data
+}
+
+export async function runAutoImport() {
+  const { data } = await axiosInstance.post<AutoImportRunSummary>(
+    `${CONSOLE_BASE}/auto-import/run`,
+  )
   return data
 }

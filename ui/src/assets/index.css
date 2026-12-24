@@ -472,6 +472,72 @@
   transform: translateX(3px);
 }
 
+.homeward-auto-import {
+  margin-top: 18px;
+  border: 1px solid var(--homeward-line);
+  border-radius: 15px;
+  background: color-mix(in oklab, var(--ui-color-surface) 96%, transparent);
+  padding: 18px 20px;
+}
+
+.homeward-auto-import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.homeward-auto-import-head .homeward-eyebrow {
+  margin-bottom: 4px;
+}
+
+.homeward-auto-import-state {
+  margin: 0;
+  color: var(--homeward-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.homeward-auto-import-badge {
+  display: inline-block;
+  margin-right: 6px;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.homeward-auto-import-badge.is-on {
+  background: color-mix(in oklab, var(--ui-color-success) 18%, transparent);
+  color: var(--homeward-ink);
+}
+
+.homeward-auto-import-badge.is-off {
+  background: color-mix(in oklab, var(--homeward-muted) 14%, transparent);
+  color: var(--homeward-muted);
+}
+
+.homeward-auto-import-meta {
+  margin-top: 10px;
+  border-top: 1px solid var(--homeward-line);
+  padding-top: 10px;
+  color: var(--homeward-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.homeward-auto-import-meta p {
+  margin: 0;
+}
+
+.homeward-auto-import-error {
+  margin: 6px 0 0;
+  color: var(--homeward-danger);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .homeward-content-panel {
   padding: 28px;
 }

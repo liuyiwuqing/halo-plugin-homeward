@@ -69,6 +69,26 @@ export interface DashboardStats {
   pendingClues: number
 }
 
+export interface AutoImportRunSummary {
+  trigger?: string
+  startedAt?: string
+  finishedAt?: string
+  imported: number
+  markedFound: number
+  failed: number
+  errors?: string[]
+}
+
+export interface AutoImportStatus {
+  enabled: boolean
+  intervalMinutes: number
+  maxPerRun: number
+  autoPublish: boolean
+  running: boolean
+  lastRun?: AutoImportRunSummary | null
+  nextRunAt?: string | null
+}
+
 export interface MissingPersonCasePayload {
   metadata?: {
     name?: string

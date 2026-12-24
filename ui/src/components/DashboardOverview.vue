@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { VButton } from '@halo-dev/components'
+import { utils } from '@halo-dev/ui-shared'
 import RiArrowRightLine from '~icons/ri/arrow-right-line'
 import RiCheckboxCircleLine from '~icons/ri/checkbox-circle-line'
 import RiFileList3Line from '~icons/ri/file-list-3-line'
 import RiInboxArchiveLine from '~icons/ri/inbox-archive-line'
 import RiRadarLine from '~icons/ri/radar-line'
-import type { CaseStatus, ClueStatus, DashboardStats } from '@/type'
+import type { AutoImportStatus, CaseStatus, ClueStatus, DashboardStats } from '@/type'
 
-const props = defineProps<{ stats: DashboardStats }>()
+const props = defineProps<{
+  stats: DashboardStats
+  autoImport?: AutoImportStatus | null
+  autoImportBusy?: boolean
+  autoImportError?: string
+}>()
 
 const emit = defineEmits<{
   create: []
@@ -16,7 +22,14 @@ const emit = defineEmits<{
     value:
       { tab: 'cases'; status: 'ALL' | CaseStatus } | { tab: 'clues'; status: 'ALL' | ClueStatus },
   ]
+  syncAutoImport: []
 }>()
+
+const autoImportSummary = computed(() => props.autoImport?.lastRun ?? null)
+
+function formatTime(value?: string | null) {
+  return value ? utils.date.format(value, 'YYYY-MM-DD HH:mm') : ''
+}
 
 const publishRate = computed(() => {
   if (!props.stats.totalCases) return 0
@@ -102,6 +115,59 @@ const metrics = computed(() => [
           <RiArrowRightLine class="homeward-metric-arrow" />
         </button>
       </div>
+
+      <section
+        v-if="autoImport !== undefined"
+        class="homeward-auto-import"
+        aria-label="寻亲网自动导入"
+        data-testid="auto-import-panel"
+      >
+        <div class="homeward-auto-import-head">
+          <div>
+            <span class="homeward-eyebrow">寻亲网自动导入</span>
+            <p v-if="autoImport" class="homeward-auto-import-state">
+              <span :class="['homeward-auto-import-badge', autoImport.enabled ? 'is-on' : 'is-off']">
+                {{ autoImport.enabled ? '已启用' : '未启用' }}
+              </span>
+              每 {{ autoImport.intervalMinutes }} 分钟 · 每次最多 {{ autoImport.maxPerRun }} 条 ·
+              {{ autoImport.autoPublish ? '导入后自动发布' : '仅生成草稿' }}
+            </p>
+            <p v-else class="homeward-auto-import-state">状态加载中…</p>
+          </div>
+          <VButton
+            data-testid="auto-import-run"
+            color="neutral"
+            variant="solid"
+            :disabled="autoImportBusy"
+            @click="emit('syncAutoImport')"
+          >
+            {{ autoImportBusy ? '同步中…' : '立即同步' }}
+          </VButton>
+        </div>
+        <div v-if="autoImport" class="homeward-auto-import-meta">
+          <p v-if="autoImportSummary" data-testid="auto-import-last-run">
+            上次运行：{{ formatTime(autoImportSummary.finishedAt || autoImportSummary.startedAt) }} ·
+            导入 {{ autoImportSummary.imported }} 条 · 标记找到 {{ autoImportSummary.markedFound }} 条 ·
+            失败 {{ autoImportSummary.failed }} 条
+            <span v-if="autoImport.nextRunAt">
+              · 下次运行：{{ formatTime(autoImport.nextRunAt) }}</span
+            >
+          </p>
+          <p v-else data-testid="auto-import-last-run">
+            尚未执行
+            <span v-if="autoImport.nextRunAt">
+              · 下次运行：{{ formatTime(autoImport.nextRunAt) }}</span
+            >
+            <span v-else-if="autoImport.enabled"> · 首次将在 1 分钟内执行</span>
+          </p>
+          <p v-if="autoImportSummary?.errors?.length" class="homeward-auto-import-error">
+            {{ autoImportSummary.errors[0] }}
+          </p>
+        </div>
+        <p v-if="autoImportError" class="homeward-auto-import-error" role="alert">
+          {{ autoImportError }}
+        </p>
+      </section>
     </div>
 
     <aside class="homeward-focus-card">

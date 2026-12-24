@@ -139,3 +139,35 @@ spec:
           clearable: true
           placeholder: 可选，优先选择支持文件输入的模型
           help: PDF、Word 等文档需要模型支持 file input；留空时复用上面的模型。
+    - group: autoImport
+      label: 自动导入
+      value:
+        enabled: false
+        intervalMinutes: 60
+        maxPerRun: 5
+        autoPublish: false
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 启用寻亲网自动导入
+          value: false
+          help: 按周期从寻亲网最新列表抓取详情并生成本地案例。
+        - $formkit: number
+          name: intervalMinutes
+          label: 定时执行周期（分钟）
+          value: 60
+          min: 5
+          max: 10080
+          help: 范围 5～10080 分钟，修改后无需重启。
+        - $formkit: number
+          name: maxPerRun
+          label: 每次最大导入数量
+          value: 5
+          min: 1
+          max: 20
+          help: 范围 1～20 条。
+        - $formkit: switch
+          name: autoPublish
+          label: 导入后自动发布
+          value: false
+          help: 关闭时仅生成待核对草稿。

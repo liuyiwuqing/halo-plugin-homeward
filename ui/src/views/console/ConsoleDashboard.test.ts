@@ -116,6 +116,7 @@ const SearchInputStub = defineComponent({
 const api = vi.hoisted(() => ({
   deleteCase: vi.fn(),
   deleteClue: vi.fn(),
+  getAutoImportStatus: vi.fn(),
   getDashboardStats: vi.fn(),
   listCases: vi.fn(),
   listClues: vi.fn(),
@@ -123,6 +124,7 @@ const api = vi.hoisted(() => ({
   previewCaseImport: vi.fn(),
   previewCaseImportDocument: vi.fn(),
   previewCaseImportDocuments: vi.fn(),
+  runAutoImport: vi.fn(),
   saveCase: vi.fn(),
   updateCaseStatus: vi.fn(),
   updateClueStatus: vi.fn(),
@@ -180,6 +182,22 @@ describe('ConsoleDashboard', () => {
     })
     api.listCases.mockResolvedValue({ page: 1, size: 30, total: 0, items: [] })
     api.listClues.mockResolvedValue({ page: 1, size: 30, total: 0, items: [] })
+    api.getAutoImportStatus.mockResolvedValue({
+      enabled: true,
+      intervalMinutes: 60,
+      maxPerRun: 5,
+      autoPublish: false,
+      running: false,
+      lastRun: null,
+      nextRunAt: null,
+    })
+    api.runAutoImport.mockResolvedValue({
+      trigger: 'manual',
+      imported: 2,
+      markedFound: 1,
+      failed: 0,
+      errors: [],
+    })
   })
 
   it('用户点击新增案例后打开信息录入弹窗', async () => {
@@ -874,6 +892,79 @@ describe('ConsoleDashboard', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="delete-clue-clue-001"]').exists()).toBe(false)
+  })
+
+  it('概览展示寻亲网自动导入状态与上次运行摘要', async () => {
+    api.getAutoImportStatus.mockResolvedValue({
+      enabled: true,
+      intervalMinutes: 30,
+      maxPerRun: 8,
+      autoPublish: true,
+      running: false,
+      lastRun: {
+        trigger: 'scheduled',
+        startedAt: '2026-07-21T09:20:00Z',
+        finishedAt: '2026-07-21T09:21:00Z',
+        imported: 3,
+        markedFound: 1,
+        failed: 0,
+        errors: [],
+      },
+      nextRunAt: '2026-07-21T09:51:00Z',
+    })
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+
+    const panel = wrapper.get('[data-testid="auto-import-panel"]')
+    expect(panel.text()).toContain('已启用')
+    expect(panel.text()).toContain('每 30 分钟')
+    expect(panel.text()).toContain('每次最多 8 条')
+    expect(panel.text()).toContain('导入后自动发布')
+    expect(panel.text()).toContain('上次运行')
+    expect(panel.text()).toContain('导入 3 条')
+    expect(panel.text()).toContain('标记找到 1 条')
+    expect(panel.text()).toContain('2026-07-21 17:20')
+  })
+
+  it('用户点击立即同步后执行自动导入并刷新状态与统计', async () => {
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="auto-import-run"]').trigger('click')
+    await flushPromises()
+
+    expect(api.runAutoImport).toHaveBeenCalledTimes(1)
+    expect(api.getAutoImportStatus).toHaveBeenCalledTimes(2)
+    expect(api.getDashboardStats).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('同步完成：导入 2 条，标记找到 1 条')
+  })
+
+  it('自动导入运行中禁用立即同步按钮并显示中文错误', async () => {
+    api.getAutoImportStatus.mockResolvedValueOnce({
+      enabled: true,
+      intervalMinutes: 60,
+      maxPerRun: 5,
+      autoPublish: false,
+      running: true,
+      lastRun: null,
+      nextRunAt: null,
+    })
+    api.runAutoImport.mockRejectedValueOnce(new Error('自动导入正在执行，请稍后再试'))
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="auto-import-run"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="auto-import-last-run"]').text()).toContain('尚未执行')
+  })
+
+  it('自动导入失败时在概览区块内显示错误', async () => {
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    api.runAutoImport.mockRejectedValueOnce(new Error('网络不可用'))
+    await wrapper.get('[data-testid="auto-import-run"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="auto-import-panel"]').text()).toContain('网络不可用')
   })
 
   it('在线索详情弹窗中记录备注并更新处理状态', async () => {
