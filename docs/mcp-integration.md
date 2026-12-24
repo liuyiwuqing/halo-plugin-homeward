@@ -38,3 +38,9 @@
 ## 未暴露的能力
 
 - 访客侧提交申请、提交线索（需要 `ServerRequest` 的 remoteAddress 与用户态）以及凭回执 token 查询线索进度，继续由公开路由提供。
+
+## 验证
+
+```bash
+./gradlew test --tests 'site.muyin.homeward.*' -x processResources -x processUiResources
+```
