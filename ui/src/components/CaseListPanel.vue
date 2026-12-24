@@ -51,6 +51,7 @@ const statusLabels: Record<CaseStatus, string> = {
 
 const selected = ref<string[]>([])
 const selectedSet = computed(() => new Set(selected.value))
+const failedCovers = ref<Record<string, string>>({})
 const selectable = computed(() => props.cases.filter((item) => Boolean(item.name)))
 const allSelected = computed(
   () =>
@@ -105,6 +106,15 @@ function clearSelection() {
 
 function fallbackName(item: MissingPersonCaseVO) {
   return (item.personName || item.title || '寻').slice(0, 1)
+}
+
+function coverFailed(item: MissingPersonCaseVO) {
+  return Boolean(item.name && item.coverImage && failedCovers.value[item.name] === item.coverImage)
+}
+
+function markCoverFailed(item: MissingPersonCaseVO) {
+  if (!item.name || !item.coverImage) return
+  failedCovers.value = { ...failedCovers.value, [item.name]: item.coverImage }
 }
 
 function updateKeyword(event: Event) {
@@ -230,10 +240,11 @@ function updateKeyword(event: Event) {
         </label>
         <div class="homeward-case-cover">
           <img
-            v-if="item.coverImage"
+            v-if="item.coverImage && !coverFailed(item)"
             :src="item.coverImage"
             :alt="`${item.personName || '寻亲案例'}的案例封面`"
             loading="lazy"
+            @error="markCoverFailed(item)"
           />
           <span v-else>{{ fallbackName(item) }}</span>
         </div>

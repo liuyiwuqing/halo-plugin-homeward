@@ -21,6 +21,7 @@ const title = computed(() => (props.caseData?.name ? '编辑寻亲案例' : '新
 const validationError = ref('')
 const newGalleryUrl = ref('')
 const galleryError = ref('')
+const coverPreviewError = ref(false)
 const displayedError = computed(() => props.error || validationError.value)
 const slugLocked = computed(() =>
   Boolean(
@@ -88,6 +89,7 @@ watch(
     validationError.value = ''
     newGalleryUrl.value = ''
     galleryError.value = ''
+    coverPreviewError.value = false
     aiReview.value = null
     aiError.value = ''
     aiMessage.value = ''
@@ -127,6 +129,13 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => form.coverImage,
+  () => {
+    coverPreviewError.value = false
+  },
 )
 
 watch(
@@ -576,11 +585,13 @@ async function copyAiShareText() {
           <p>建议使用清晰的公开照片；导入只保存照片地址，不会下载为附件。</p>
           <div class="homeward-cover-preview">
             <img
-              v-if="form.coverImage"
+              v-if="form.coverImage && !coverPreviewError"
               :src="form.coverImage"
               alt="封面预览"
               loading="lazy"
+              @error="coverPreviewError = true"
             />
+            <span v-else-if="form.coverImage">封面预览加载失败</span>
             <span v-else>暂无封面照片</span>
           </div>
           <FormKit

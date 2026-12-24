@@ -308,4 +308,33 @@ describe('CaseEditorModal', () => {
     await wrapper.get('[aria-label="移除第 1 张照片"]').trigger('click')
     expect(wrapper.findAll('[data-testid="gallery-editor"] img')).toHaveLength(0)
   })
+
+  it('封面预览加载失败时显示占位且不清空表单封面地址', async () => {
+    const coverImage = 'https://cdn.example.org/broken-cover.jpg'
+    const wrapper = mount(CaseEditorModal, {
+      props: { visible: true, caseData: { personName: '林小满', coverImage } },
+      global: { components: { FormKit: FormKitStub } },
+    })
+
+    const previewImg = wrapper.get('.homeward-cover-preview img')
+    expect(previewImg.attributes('src')).toBe(coverImage)
+
+    await previewImg.trigger('error')
+
+    expect(wrapper.find('.homeward-cover-preview img').exists()).toBe(false)
+    expect(wrapper.get('.homeward-cover-preview').text()).toBe('封面预览加载失败')
+    expect(wrapper.get('[name="coverImage"]').element).toHaveProperty('value', coverImage)
+
+    await wrapper.get('[name="coverImage"]').setValue('https://cdn.example.org/new-cover.jpg')
+    expect(wrapper.get('.homeward-cover-preview img').attributes('src')).toBe(
+      'https://cdn.example.org/new-cover.jpg',
+    )
+
+    await wrapper.get('[name="coverImage"]').setValue(coverImage)
+    await wrapper.get('.homeward-cover-preview img').trigger('error')
+    await wrapper.get('[data-testid="save-case"]').trigger('click')
+    expect(wrapper.emitted('save')?.[0]).toEqual([
+      expect.objectContaining({ coverImage }),
+    ])
+  })
 })

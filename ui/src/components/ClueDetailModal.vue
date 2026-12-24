@@ -403,7 +403,8 @@ function copySuggestedReply() {
 
 <style scoped>
 .homeward-clue-history {
-  border-top: 1px solid var(--ui-color-surface-fill);
+  margin-top: 16px;
+  border-top: 1px solid var(--ui-color-border);
   padding-top: 18px;
 }
 .homeward-clue-history h3 {

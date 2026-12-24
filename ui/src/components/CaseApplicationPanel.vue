@@ -420,18 +420,27 @@ onMounted(load)
   color: var(--ui-color-foreground);
   font: inherit;
 }
+.homeward-select-field select:focus-visible,
+.homeward-inline-copy:focus-visible {
+  border-color: var(--ui-color-primary);
+  outline: 2px solid var(--ui-color-ring, var(--ui-color-primary));
+  outline-offset: 2px;
+}
 .application-list {
   list-style: none;
   margin: 0;
-  padding: 0 24px 8px;
+  padding: 0 4px 8px;
 }
 .application-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  border-bottom: 1px solid var(--ui-color-surface-muted);
+  border-bottom: 1px solid var(--ui-color-border);
   padding: 18px 0;
+}
+.application-list li:hover {
+  background: color-mix(in oklab, var(--ui-color-primary) 4%, transparent);
 }
 .application-list li:last-child {
   border-bottom: 0;
