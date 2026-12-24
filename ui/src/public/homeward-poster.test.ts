@@ -132,6 +132,8 @@ describe('public poster workflow', () => {
     expect(drawn).toHaveLength(1)
     expect(texts.join(' ')).toContain('公开姓名')
     expect(texts.join(' ')).toContain('扫码核对最新状态')
+    expect(texts.join(' ')).toContain('让回家的路被更多人看见')
+    expect(texts.join(' ')).not.toContain('让每一条回家的路被更多人…')
     expect(texts.join(' ')).not.toContain('禁止导出')
     expect(texts.join(' ')).not.toContain('fixture-private-phone')
     expect(doc.querySelector('script')).toBeNull()

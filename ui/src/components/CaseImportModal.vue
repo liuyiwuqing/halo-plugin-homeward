@@ -151,9 +151,12 @@ function useAiSuggestion() {
           type="url"
           name="sourceUrl"
           label="来源网页地址"
-          placeholder="https://example.org/missing-person/123"
+          placeholder="https://www.xunqinw.cn/xunqin/12345.html"
           help="仅支持公网 HTTP/HTTPS 网页；此地址也会记录为案例来源。"
         />
+        <p class="homeward-import-site-hint">
+          支持寻亲网详情页（<code>https://www.xunqinw.cn/xunqin/…</code>）、民政部寻亲公告与通用公益网页。
+        </p>
         <div class="homeward-import-divider"><span>可选兜底</span></div>
         <FormKit
           v-model="form.pageContent"

@@ -11,10 +11,13 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import run.halo.app.core.extension.endpoint.CustomEndpoint;
 import run.halo.app.extension.GroupVersion;
 import run.halo.app.extension.ListResult;
+import site.muyin.homeward.endpoint.routes.AiRoutes;
 import site.muyin.homeward.endpoint.routes.CaseApplicationRoutes;
 import site.muyin.homeward.endpoint.routes.ClueReceiptRoutes;
 import site.muyin.homeward.endpoint.routes.ClueReportRoutes;
 import site.muyin.homeward.endpoint.routes.MissingPersonCaseRoutes;
+import site.muyin.homeward.model.AiOrganizeRequest;
+import site.muyin.homeward.model.AiOrganizeResponse;
 import site.muyin.homeward.model.CaseApplicationRequest;
 import site.muyin.homeward.model.ClueReceiptRequest;
 import site.muyin.homeward.model.ClueReceiptVO;
@@ -42,16 +45,27 @@ public class HomewardPublicEndpoint implements CustomEndpoint {
 
     private final ClueReceiptRoutes receiptRoutes;
 
+    private final AiRoutes aiRoutes;
+
     @Override
     public RouterFunction<ServerResponse> endpoint() {
         return SpringdocRouteBuilder.route()
             .GET("applications/config", applicationRoutes::config, builder -> builder
-                .operationId("homeward-application-config").tag(PUBLIC_TAG).description("是否开放寻亲申请"))
+                .operationId("homeward-application-config").tag(PUBLIC_TAG)
+                .description("是否开放寻亲申请以及 AI 整理是否可用")
+                .response(responseBuilder().implementation(java.util.Map.class)))
             .POST("applications", applicationRoutes::submit, builder -> builder
                 .operationId("homeward-application-submit").tag(PUBLIC_TAG).description("提交待人工审核的寻亲申请")
                 .requestBody(requestBodyBuilder().required(true)
                     .content(contentBuilder().mediaType(MediaType.APPLICATION_JSON_VALUE)
                         .schema(schemaBuilder().implementation(CaseApplicationRequest.class)))))
+            .POST("assist/organize", aiRoutes::organizeForPublic, builder -> builder
+                .operationId("homeward-ai-assist-organize").tag(PUBLIC_TAG)
+                .description("将公开表单口述内容整理为书面说明，按 IP 限流，不自动提交")
+                .requestBody(requestBodyBuilder().required(true)
+                    .content(contentBuilder().mediaType(MediaType.APPLICATION_JSON_VALUE)
+                        .schema(schemaBuilder().implementation(AiOrganizeRequest.class))))
+                .response(responseBuilder().implementation(AiOrganizeResponse.class)))
             .POST("clue-receipts/lookup", receiptRoutes::lookupForPublic, builder -> builder
                 .operationId("homeward-clue-receipt-lookup").tag(PUBLIC_TAG).description("凭回执查看线索处理进度")
                 .requestBody(requestBodyBuilder().required(true)
@@ -64,10 +78,12 @@ public class HomewardPublicEndpoint implements CustomEndpoint {
                 .tag(PUBLIC_TAG))
             .GET("cases", caseRoutes::listForPublic, builder -> builder
                 .operationId("homeward-case-list-for-public")
-                .description("分页搜索已发布寻亲案例，仅接受关键词和分页参数")
+                .description("分页搜索已发布寻亲案例，仅接受关键词、性别和分页参数")
                 .tag(PUBLIC_TAG)
                 .parameter(parameterBuilder().in(ParameterIn.QUERY).name("keyword")
                     .description("姓名、标题或失踪地点，最多 120 个字符").implementation(String.class))
+                .parameter(parameterBuilder().in(ParameterIn.QUERY).name("gender")
+                    .description("性别筛选，如男、女、其他，最多 20 个字符").implementation(String.class))
                 .parameter(parameterBuilder().in(ParameterIn.QUERY).name("page")
                     .description("页码，从 1 开始").implementation(Integer.class))
                 .parameter(parameterBuilder().in(ParameterIn.QUERY).name("size")

@@ -33,8 +33,16 @@ public class CaseApplicationRoutes {
     public record ReviewRequest(String action, String note) { }
 
     public Mono<ServerResponse> config(ServerRequest request) {
-        return service.enabled().flatMap(enabled -> ServerResponse.ok().header("Cache-Control", "no-store")
-            .bodyValue(Map.of("enabled", enabled)));
+        Mono<Boolean> enabled = service.enabled().defaultIfEmpty(false).onErrorReturn(false);
+        Mono<Boolean> aiAssist = service.aiAssistEnabled();
+        if (aiAssist == null) {
+            aiAssist = Mono.just(false);
+        }
+        Mono<Boolean> aiAssistAvailable = aiAssist.defaultIfEmpty(false).onErrorReturn(false);
+        return Mono.zip(enabled, aiAssistAvailable)
+            .flatMap(tuple -> ServerResponse.ok().header("Cache-Control", "no-store")
+                .bodyValue(Map.of("enabled", tuple.getT1(),
+                    "aiAssistEnabled", tuple.getT2())));
     }
 
     public Mono<ServerResponse> submit(ServerRequest request) {

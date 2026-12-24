@@ -28,10 +28,11 @@ async function mount(
     request?: (url: string, init?: RequestInit) => unknown
     url?: string
     mode?: 'page' | '404'
+    externalStats?: boolean
   } = {},
 ) {
   const dom = new JSDOM(
-    '<!doctype html><html><body><div id="homeward-page-content"></div></body></html>',
+    `<!doctype html><html><body>${options.externalStats ? '<dl data-homeward-stats hidden></dl>' : ''}<div id="homeward-page-content"></div></body></html>`,
     {
       url: options.url || 'https://fixture.invalid/homeward',
       runScripts: 'outside-only',
@@ -155,6 +156,204 @@ describe('public case browsing and clue submission', () => {
       '/apis/public.homeward.muyin.site/v1alpha1/widget',
     ])
     expect(doc.querySelector('#homeward-page-content a[href="/homeward"]')).not.toBeNull()
+  })
+
+  it('404 renders hero stats only once when the template already has a stats mount', async () => {
+    const { doc } = await mount({
+      mode: '404',
+      externalStats: true,
+      settings: { publishedCases: 5, foundCases: 2 },
+    })
+    expect(doc.querySelectorAll('[data-homeward-stats]')).toHaveLength(1)
+    const stats = doc.querySelector<HTMLElement>('[data-homeward-stats]')!
+    expect(stats.hidden).toBe(false)
+    expect(stats.textContent).toContain('已公开档案')
+    expect(stats.textContent).toContain('5')
+    expect(stats.textContent).toContain('已标记团圆')
+    const text = doc.body.textContent || ''
+    expect(text.split('已公开档案')).toHaveLength(2)
+    expect(text.split('已标记团圆')).toHaveLength(2)
+  })
+
+  it('404 falls back to one inline stats block when no template mount exists', async () => {
+    const { doc } = await mount({
+      mode: '404',
+      settings: { publishedCases: 4, foundCases: 1 },
+    })
+    expect(doc.querySelectorAll('[data-homeward-stats]')).toHaveLength(1)
+    const text = doc.body.textContent || ''
+    expect(text.split('已公开档案')).toHaveLength(2)
+    expect(text.split('已标记团圆')).toHaveLength(2)
+  })
+})
+
+
+describe('public hero stats, gender filter and AI organize', () => {
+  it('renders public archive stats and hides them when zero', async () => {
+    const shown = await mount({ settings: { publishedCases: 12, foundCases: 3 } })
+    const stats = shown.doc.querySelector<HTMLElement>('[data-homeward-stats]')
+    expect(stats).not.toBeNull()
+    expect(stats!.hidden).toBe(false)
+    expect(stats!.textContent).toContain('12')
+    expect(stats!.textContent).toContain('已公开档案')
+    expect(stats!.textContent).toContain('3')
+    expect(stats!.textContent).toContain('已标记团圆')
+
+    const empty = await mount({ settings: { publishedCases: 0, foundCases: 0 } })
+    const hidden = empty.doc.querySelector<HTMLElement>('[data-homeward-stats]')
+    expect(hidden).not.toBeNull()
+    expect(hidden!.hidden).toBe(true)
+  })
+
+  it('syncs gender chips with URL, requests, clear and popstate', async () => {
+    const { w, doc } = await mount({
+      request: (url) => {
+        if (!url.includes('/cases?')) return undefined
+        const params = new URL(url, 'https://fixture.invalid').searchParams
+        return ok({ page: Number(params.get('page')), size: 2, total: 6, items: cases })
+      },
+    })
+    const calls = () =>
+      vi.mocked(w.fetch).mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.includes('/cases?'))
+        .map((url) => new URL(url, 'https://fixture.invalid').searchParams)
+    const lastCall = () => calls()[calls().length - 1]!
+    expect(doc.querySelectorAll('[data-homeward-gender]')).toHaveLength(4)
+    expect(doc.querySelector('[data-homeward-gender="all"]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(lastCall().get('gender')).toBeNull()
+
+    doc.querySelector<HTMLButtonElement>('[data-homeward-gender="女"]')!.click()
+    await flush()
+    expect(new URL(w.location.href).searchParams.get('gender')).toBe('女')
+    expect(lastCall().get('gender')).toBe('女')
+    expect(lastCall().get('page')).toBe('1')
+    expect(doc.querySelector('[data-homeward-gender="女"]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(doc.querySelector('[data-homeward-gender="all"]')!.getAttribute('aria-pressed')).toBe('false')
+
+    const input = doc.querySelector<HTMLInputElement>('[name="keyword"]')!
+    input.value = '小安'
+    doc
+      .querySelector('form[data-homeward-search]')!
+      .dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(new URL(w.location.href).searchParams.get('keyword')).toBe('小安')
+    expect(new URL(w.location.href).searchParams.get('gender')).toBe('女')
+    expect(lastCall().get('keyword')).toBe('小安')
+    expect(lastCall().get('gender')).toBe('女')
+
+    doc.querySelector<HTMLButtonElement>('[data-homeward-clear]')!.click()
+    await flush()
+    expect(new URL(w.location.href).searchParams.get('keyword')).toBeNull()
+    expect(new URL(w.location.href).searchParams.get('gender')).toBeNull()
+    expect(new URL(w.location.href).searchParams.get('page')).toBeNull()
+    expect(lastCall().get('keyword')).toBeNull()
+    expect(lastCall().get('gender')).toBeNull()
+    expect(doc.querySelector('[data-homeward-gender="all"]')!.getAttribute('aria-pressed')).toBe('true')
+
+    w.history.replaceState({}, '', '/homeward?gender=%E7%94%B7&keyword=%E5%8C%97%E4%BA%AC&page=2')
+    w.dispatchEvent(new w.PopStateEvent('popstate'))
+    await flush()
+    expect(input.value).toBe('北京')
+    expect(doc.querySelector('[data-homeward-gender="男"]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(lastCall().get('gender')).toBe('男')
+    expect(lastCall().get('keyword')).toBe('北京')
+    expect(lastCall().get('page')).toBe('2')
+    expect(doc.querySelector('.homeward-pagination')!.textContent).toContain('第 2 / 3 页')
+  })
+
+  it('submits submitterRole and uses AI organize without auto-submitting', async () => {
+    let organizeBody: Record<string, unknown> | undefined
+    let submitted: Record<string, unknown> | undefined
+    const { w, doc, form } = await mount({
+      settings: { aiAssistEnabled: true },
+      request: (url, init) => {
+        if (url.endsWith('/assist/organize')) {
+          organizeBody = JSON.parse(String(init?.body))
+          return ok({ text: '整理后的线索说明内容', modelName: 'default' })
+        }
+        if (url.endsWith('/clues')) {
+          submitted = JSON.parse(String(init?.body))
+          return ok({ message: '线索已提交' })
+        }
+        return undefined
+      },
+    })
+    open(doc, 'case-a')
+    const formEl = form()
+    const role = formEl.querySelector<HTMLSelectElement>('[name="submitterRole"]')!
+    expect(role).not.toBeNull()
+    expect(Array.from(role.options).map((option) => option.value)).toEqual(
+      expect.arrayContaining(['', '本人', '亲属', '朋友', '目击者', '志愿者', '其他']),
+    )
+    const aiButton = doc.querySelector<HTMLButtonElement>('[data-homeward-clue-ai]')!
+    expect(aiButton).not.toBeNull()
+    expect(aiButton.disabled).toBe(true)
+    formEl.querySelector<HTMLInputElement>('[name="contact"]')!.value = 'fixture-contact'
+    role.value = '目击者'
+    const content = formEl.querySelector<HTMLTextAreaElement>('[name="content"]')!
+    content.value = '这是至少十个字的线索内容用于整理测试'
+    content.dispatchEvent(new w.Event('input', { bubbles: true }))
+    expect(doc.querySelector('[data-homeward-char-count]')!.textContent).toBe(
+      `${content.value.length} / 3000`,
+    )
+    expect(aiButton.disabled).toBe(false)
+
+    aiButton.click()
+    await flush()
+    await flush()
+    expect(organizeBody).toMatchObject({
+      kind: 'clue',
+      content: '这是至少十个字的线索内容用于整理测试',
+      submitterRole: '目击者',
+    })
+    expect(content.value).toBe('整理后的线索说明内容')
+    expect(doc.querySelector('[data-homeward-char-count]')!.textContent).toBe('10 / 3000')
+    expect(doc.querySelector('[data-homeward-message]')!.textContent).toContain('已整理')
+    expect(submitted).toBeUndefined()
+    expect(
+      vi
+        .mocked(w.fetch)
+        .mock.calls.some(([url, init]) => String(url).endsWith('/clues') && init?.method === 'POST'),
+    ).toBe(false)
+
+    content.dispatchEvent(new w.Event('input', { bubbles: true }))
+    formEl.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(submitted).toMatchObject({ submitterRole: '目击者', contact: 'fixture-contact' })
+  })
+
+  it('hides AI organize when disabled and keeps content on AI failure', async () => {
+    const disabled = await mount()
+    open(disabled.doc, 'case-a')
+    expect(disabled.doc.querySelector('[data-homeward-clue-ai]')).toBeNull()
+
+    const { w, doc, form } = await mount({
+      settings: { aiAssistEnabled: true },
+      request: (url) => {
+        if (url.endsWith('/assist/organize')) {
+          return {
+            ok: false,
+            status: 503,
+            text: async () => JSON.stringify({ detail: 'AI 功能已关闭或未配置可用的语言模型' }),
+          }
+        }
+        return undefined
+      },
+    })
+    open(doc, 'case-a')
+    const textarea = form().querySelector<HTMLTextAreaElement>('[name="content"]')!
+    textarea.value = '足够长的原始线索内容用于失败测试'
+    textarea.dispatchEvent(new w.Event('input', { bubbles: true }))
+    doc.querySelector<HTMLButtonElement>('[data-homeward-clue-ai]')!.click()
+    await flush()
+    expect(doc.querySelector('[data-homeward-message]')!.textContent).toContain('AI 功能已关闭')
+    expect(textarea.value).toBe('足够长的原始线索内容用于失败测试')
+    expect(
+      vi
+        .mocked(w.fetch)
+        .mock.calls.some(([url, init]) => String(url).endsWith('/clues') && init?.method === 'POST'),
+    ).toBe(false)
   })
 })
 

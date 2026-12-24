@@ -13,10 +13,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import run.halo.app.extension.ListResult;
 import run.halo.app.extension.ReactiveExtensionClient;
 import run.halo.app.plugin.ReactiveSettingFetcher;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.scheme.MissingPersonCase;
 import site.muyin.homeward.service.impl.MissingPersonCaseServiceImpl;
 import site.muyin.homeward.setting.HomewardGeneralSetting;
@@ -30,7 +32,8 @@ class MissingPersonCasePublicServiceTest {
     private final ReactiveExtensionClient client = mock(ReactiveExtensionClient.class);
     private final ReactiveSettingFetcher settings = mock(ReactiveSettingFetcher.class);
     private final MissingPersonCaseServiceImpl service =
-        new MissingPersonCaseServiceImpl(client, new HomewardPublicSettings(settings));
+        new MissingPersonCaseServiceImpl(client, new HomewardPublicSettings(settings),
+            java.util.Optional.empty());
 
     @Test
     void disabledPluginRejectsKnownPublicDetail() {
@@ -64,6 +67,9 @@ class MissingPersonCasePublicServiceTest {
         assertThat(widget.isEnabled()).isFalse();
         assertThat(widget.isClueSubmissionEnabled()).isFalse();
         assertThat(widget.getCases()).isEmpty();
+        assertThat(widget.getPublishedCases()).isZero();
+        assertThat(widget.getFoundCases()).isZero();
+        assertThat(widget.isAiAssistEnabled()).isFalse();
     }
 
     @Test
@@ -77,6 +83,8 @@ class MissingPersonCasePublicServiceTest {
         configure(HomewardGeneralSetting.defaults(), display, protection);
         when(client.listBy(eq(MissingPersonCase.class), any(), any()))
             .thenReturn(Mono.just(new ListResult<>(1, 1, 0, List.of())));
+        when(client.listAll(eq(MissingPersonCase.class), any(), any()))
+            .thenReturn(Flux.just(new MissingPersonCase(), new MissingPersonCase()));
 
         var pageWidget = service.widget(true).block(Duration.ofSeconds(1));
         var errorWidget = service.widget(false).block(Duration.ofSeconds(1));
@@ -86,6 +94,57 @@ class MissingPersonCasePublicServiceTest {
         assertThat(pageWidget.getMinContentLength()).isEqualTo(30);
         assertThat(pageWidget.getPageSize()).isEqualTo(35);
         assertThat(errorWidget.getPageSize()).isEqualTo(6);
+    }
+
+    @Test
+    void widgetExposesAggregateStatsAndAiAvailability() {
+        configure(HomewardGeneralSetting.defaults(), HomewardDisplaySetting.defaults(),
+            HomewardProtectionSetting.defaults());
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.isAvailable()).thenReturn(Mono.just(true));
+        var aiService = new MissingPersonCaseServiceImpl(client,
+            new HomewardPublicSettings(settings), java.util.Optional.of(ai));
+        when(client.listBy(eq(MissingPersonCase.class), any(), any()))
+            .thenReturn(Mono.just(new ListResult<>(1, 1, 0, List.of())));
+        when(client.listAll(eq(MissingPersonCase.class), any(), any())).thenAnswer(invocation -> {
+            Object optionsValue = invocation.getArgument(1);
+            String options = String.valueOf(optionsValue);
+            if (options.contains("PUBLISHED")) {
+                return Flux.just(new MissingPersonCase(), new MissingPersonCase(),
+                    new MissingPersonCase());
+            }
+            if (options.contains("FOUND")) {
+                return Flux.just(new MissingPersonCase());
+            }
+            return Flux.empty();
+        });
+
+        var widget = aiService.widget(false).block(Duration.ofSeconds(1));
+
+        assertThat(widget.getPublishedCases()).isEqualTo(3);
+        assertThat(widget.getFoundCases()).isEqualTo(1);
+        assertThat(widget.isAiAssistEnabled()).isTrue();
+        org.mockito.Mockito.verify(ai).isAvailable();
+    }
+
+    @Test
+    void widgetTreatsAiAvailabilityFailureAsDisabled() {
+        configure(HomewardGeneralSetting.defaults(), HomewardDisplaySetting.defaults(),
+            HomewardProtectionSetting.defaults());
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.isAvailable()).thenReturn(Mono.error(new IllegalStateException("down")));
+        var aiService = new MissingPersonCaseServiceImpl(client,
+            new HomewardPublicSettings(settings), java.util.Optional.of(ai));
+        when(client.listBy(eq(MissingPersonCase.class), any(), any()))
+            .thenReturn(Mono.just(new ListResult<>(1, 1, 0, List.of())));
+        when(client.listAll(eq(MissingPersonCase.class), any(), any()))
+            .thenReturn(Flux.empty());
+
+        var widget = aiService.widget(true).block(Duration.ofSeconds(1));
+
+        assertThat(widget.isAiAssistEnabled()).isFalse();
+        assertThat(widget.getPublishedCases()).isZero();
+        assertThat(widget.getFoundCases()).isZero();
     }
 
     @Test

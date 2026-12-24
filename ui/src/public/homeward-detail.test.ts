@@ -10,7 +10,7 @@ afterEach(() => windows.splice(0).forEach((dom) => dom.window.close()))
 
 async function mount(
   options: {
-    copy?: () => Promise<void>
+    copy?: (text: string) => Promise<void>
     share?: () => Promise<void>
     search?: string
     canonical?: string
@@ -19,10 +19,23 @@ async function mount(
   // The SSR template itself is validated by Java/Thymeleaf tests; this fixture exercises only DOM behavior.
   const dom = new JSDOM(
     `<!doctype html><html><body>
-    <main id="homeward-case-content" data-case-url="https://fixture.invalid/homeward/cases/case-a" data-case-title="测试案例 A" data-case-slug="case-a">
-      <a href="/homeward" data-homeward-back>全部档案</a><div data-homeward-clue-entry></div><button data-homeward-copy>复制档案链接</button><button data-homeward-share hidden>分享</button>
-      <button data-homeward-qr-toggle aria-expanded="false">显示二维码</button><section id="homeward-qrcode" data-homeward-qr hidden><div data-homeward-qr-image></div><button data-homeward-qr-close>关闭二维码</button></section><p data-homeward-share-message></p><label data-homeward-manual-copy hidden><input readonly /></label>
-    </main></body></html>`,
+    <main id="homeward-case-content" data-case-url="https://fixture.invalid/homeward/cases/case-a" data-case-title="测试案例 A" data-case-slug="case-a" data-case-person="公开姓名" data-case-missing-date="2020-01-02" data-case-location="北京市朝阳区" data-case-summary="公开特征描述">
+      <a href="/homeward" data-homeward-back>全部档案</a><div data-homeward-clue-entry></div><button data-homeward-copy>复制档案链接</button><button data-homeward-copy-text>复制转发文案</button><button data-homeward-share hidden>分享</button>
+      <button data-homeward-qr-toggle aria-expanded="false">显示二维码</button><section id="homeward-qrcode" data-homeward-qr hidden><div data-homeward-qr-image></div><button data-homeward-qr-close>关闭二维码</button></section><p data-homeward-share-message></p><label data-homeward-manual-copy hidden><input readonly /></label><label data-homeward-manual-text hidden><textarea readonly></textarea></label>
+      <div class="homeward-case-photos">
+        <a data-homeward-photo href="https://photos.fixture.invalid/a.jpg"><img src="https://photos.fixture.invalid/a.jpg" alt="封面照片" /></a>
+        <a data-homeward-photo href="https://photos.fixture.invalid/b.jpg"><img src="https://photos.fixture.invalid/b.jpg" alt="相册照片" /></a>
+      </div>
+    </main>
+    <div data-homeward-lightbox hidden role="dialog" aria-modal="true">
+      <button type="button" data-homeward-lightbox-backdrop></button>
+      <div class="homeward-lightbox__panel">
+        <button type="button" data-homeward-lightbox-close>关闭</button>
+        <button type="button" data-homeward-lightbox-prev>上一张</button>
+        <figure><img data-homeward-lightbox-image alt="" /><figcaption data-homeward-lightbox-caption></figcaption></figure>
+        <button type="button" data-homeward-lightbox-next>下一张</button>
+      </div>
+    </div></body></html>`,
     {
       url: 'https://fixture.invalid/homeward/cases/case-a' + (options.search || ''),
       runScripts: 'outside-only',
@@ -164,5 +177,66 @@ describe('real QR encoder integration', () => {
     expect(doc.querySelector<HTMLInputElement>('[data-homeward-manual-copy] input')!.value).toBe(
       canonical,
     )
+  })
+})
+
+describe('share text and photo lightbox', () => {
+  it('copies a privacy-safe share text and offers a manual fallback', async () => {
+    const copy = vi.fn(async (_text: string) => {})
+    const { doc } = await mount({ copy })
+    doc.querySelector<HTMLButtonElement>('[data-homeward-copy-text]')!.click()
+    await flush()
+    expect(copy).toHaveBeenCalledTimes(1)
+    const text = copy.mock.calls[0]![0]
+    expect(text).toContain('测试案例 A')
+    expect(text).toContain('公开姓名')
+    expect(text).toContain('2020-01-02')
+    expect(text).toContain('北京市朝阳区')
+    expect(text).toContain('公开特征描述')
+    expect(text).toContain('https://fixture.invalid/homeward/cases/case-a')
+    expect(text).not.toContain('fixture-private-phone')
+    expect(doc.querySelector('[data-homeward-share-message]')!.textContent).toBe('转发文案已复制。')
+
+    const failing = await mount({
+      copy: async () => {
+        throw new Error('denied')
+      },
+    })
+    failing.doc.querySelector<HTMLButtonElement>('[data-homeward-copy-text]')!.click()
+    await flush()
+    expect(failing.doc.querySelector<HTMLElement>('[data-homeward-manual-text]')!.hidden).toBe(false)
+    expect(
+      failing.doc.querySelector<HTMLTextAreaElement>('[data-homeward-manual-text] textarea')!.value,
+    ).toContain('测试案例 A')
+    expect(failing.doc.querySelector('[data-homeward-share-message]')!.textContent).toContain('手动复制')
+  })
+
+  it('opens the lightbox, switches photos and closes with keyboard and buttons', async () => {
+    const { w, doc } = await mount()
+    const lightbox = doc.querySelector<HTMLElement>('[data-homeward-lightbox]')!
+    const links = doc.querySelectorAll<HTMLAnchorElement>('.homeward-case-photos a[href]')
+    expect(lightbox.hidden).toBe(true)
+    expect(links).toHaveLength(2)
+
+    links[0]!.click()
+    expect(lightbox.hidden).toBe(false)
+    expect(doc.querySelector<HTMLImageElement>('[data-homeward-lightbox-image]')!.getAttribute('src')).toContain('a.jpg')
+    expect(doc.querySelector('[data-homeward-lightbox-caption]')!.textContent).toContain('1 / 2')
+    expect(doc.documentElement.classList.contains('homeward-lightbox-active')).toBe(true)
+
+    doc.querySelector<HTMLButtonElement>('[data-homeward-lightbox-next]')!.click()
+    expect(doc.querySelector<HTMLImageElement>('[data-homeward-lightbox-image]')!.getAttribute('src')).toContain('b.jpg')
+    expect(doc.querySelector('[data-homeward-lightbox-caption]')!.textContent).toContain('2 / 2')
+    doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    expect(doc.querySelector<HTMLImageElement>('[data-homeward-lightbox-image]')!.getAttribute('src')).toContain('a.jpg')
+
+    doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(lightbox.hidden).toBe(true)
+    expect(doc.documentElement.classList.contains('homeward-lightbox-active')).toBe(false)
+
+    links[1]!.click()
+    expect(lightbox.hidden).toBe(false)
+    doc.querySelector<HTMLButtonElement>('[data-homeward-lightbox-close]')!.click()
+    expect(lightbox.hidden).toBe(true)
   })
 })

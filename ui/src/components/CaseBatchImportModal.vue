@@ -9,6 +9,7 @@ const props = defineProps<{
   error?: string
   result?: CaseImportBatchPreview | null
   reviewed?: number[]
+  savingAll?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   preview: [payload: CaseImportBatchRequest, files: File[]]
   review: [item: CaseImportBatchItem]
   'new-batch': []
+  'save-all': []
 }>()
 
 const form = reactive({ sourceText: '' })
@@ -25,6 +27,12 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const displayedError = computed(() => props.error || validationError.value)
 const maxBatchItems = 20
 const reviewing = computed(() => Boolean(props.result))
+const unsavedCount = computed(
+  () =>
+    props.result?.items.filter(
+      (item) => item.preview && !isReviewed(item.index),
+    ).length || 0,
+)
 const batchImportPlaceholder = [
   'https://example.org/missing/001',
   'https://example.org/missing/002',
@@ -146,13 +154,22 @@ function isReviewed(index: number) {
         </div>
         <ul class="homeward-batch-import-results">
           <li v-for="item in result?.items || []" :key="item.index">
-            <div>
-              <strong>{{ item.preview?.caseData.personName || '未识别姓名' }}</strong>
-              <span>{{
-                item.preview?.caseData.title || item.sourceUrl || `第 ${item.index + 1} 条资料`
-              }}</span>
-              <small v-if="item.error" class="is-error">{{ item.error }}</small>
-              <small v-else-if="isReviewed(item.index)" class="is-reviewed">已保存</small>
+            <div class="homeward-batch-result-main">
+              <div v-if="item.preview?.caseData.coverImage" class="homeward-batch-thumb">
+                <img
+                  :src="item.preview.caseData.coverImage"
+                  :alt="`${item.preview.caseData.personName || '寻亲案例'}封面`"
+                  loading="lazy"
+                />
+              </div>
+              <div class="homeward-batch-result-copy">
+                <strong>{{ item.preview?.caseData.personName || '未识别姓名' }}</strong>
+                <span>{{
+                  item.preview?.caseData.title || item.sourceUrl || `第 ${item.index + 1} 条资料`
+                }}</span>
+                <small v-if="item.error" class="is-error">{{ item.error }}</small>
+                <small v-else-if="isReviewed(item.index)" class="is-reviewed">已保存</small>
+              </div>
             </div>
             <VButton
  v-if="item.preview && !isReviewed(item.index)"
@@ -171,10 +188,21 @@ function isReviewed(index: number) {
     <template #footer>
       <VButton color="neutral" variant="solid" :disabled="loading" @click="emit('close')">关闭</VButton>
       <VButton
+        v-if="reviewing && unsavedCount > 0"
+        data-testid="batch-save-all"
+        color="neutral"
+        variant="solid"
+        :disabled="loading || savingAll"
+        :loading="savingAll"
+        @click="emit('save-all')"
+      >
+        {{ savingAll ? '正在保存…' : `全部保存为草稿（${unsavedCount}）` }}
+      </VButton>
+      <VButton
  v-if="reviewing"
  data-testid="new-batch-import"
  color="neutral" variant="solid"
- :disabled="loading"
+ :disabled="loading || savingAll"
  @click="emit('new-batch')"
  >开始新批次</VButton
       >

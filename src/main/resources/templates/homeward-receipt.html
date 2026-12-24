@@ -17,47 +17,72 @@
     </head>
     <body class="homeward-public-body">
         <main class="homeward-receipt-page" id="homeward-receipt-page">
-            <nav aria-label="返回导航"><a href="/homeward">← 全部寻亲档案</a></nav>
-            <h1>查询线索处理进度</h1>
-            <p>
-                请输入提交成功后保存的查询凭证。此页面仅显示处理状态和时间，不展示线索内容、联系人信息或内部处理记录。
-            </p>
-            <p>凭证不会加入网址或保存在浏览器中，请自行妥善保管，勿公开分享。</p>
-            <form class="homeward-receipt-query" data-homeward-receipt-form autocomplete="off">
-                <label
-                    >查询凭证<input
-                        name="receiptToken"
-                        type="text"
-                        required
-                        minlength="43"
-                        maxlength="43"
-                        pattern="[A-Za-z0-9_-]{43}"
-                        autocomplete="off"
-                        autocapitalize="none"
-                        spellcheck="false"
-                        aria-describedby="homeward-receipt-help"
-                /></label>
-                <span id="homeward-receipt-help">由 43 位字母、数字、短横线或下划线组成。</span>
-                <button type="submit">查询进度</button>
-            </form>
-            <p data-homeward-receipt-message role="status" aria-live="polite"></p>
-            <section
-                class="homeward-receipt-result"
-                data-homeward-receipt-result
-                hidden
-                aria-label="处理进度"
-                aria-live="polite"
-            >
-                <h2 data-receipt-status></h2>
-                <dl>
-                    <dt>提交时间</dt>
-                    <dd><time data-receipt-submitted></time></dd>
-                    <dt>更新时间</dt>
-                    <dd><time data-receipt-updated></time></dd>
-                </dl>
-                <p data-receipt-public-message></p>
-            </section>
-            <noscript><p>请启用 JavaScript 后查询线索进度。</p></noscript>
+            <nav class="homeward-case-nav" aria-label="返回导航">
+                <a class="homeward-pill-link" href="/homeward">← 全部寻亲档案</a>
+                <a class="homeward-pill-link" href="/homeward/apply">提交寻亲申请</a>
+            </nav>
+            <div class="homeward-receipt-card">
+                <header class="homeward-receipt-heading">
+                    <p class="homeward-kicker">线索回执</p>
+                    <h1>查询线索处理进度</h1>
+                    <p>
+                        请输入提交成功后保存的查询凭证。此页面仅显示处理状态和时间，不展示线索内容、联系人信息或内部处理记录。
+                    </p>
+                    <p class="homeward-receipt-tip">凭证不会加入网址或保存在浏览器中，请自行妥善保管，勿公开分享。</p>
+                </header>
+                <form class="homeward-receipt-query" data-homeward-receipt-form autocomplete="off">
+                    <label>
+                        查询凭证
+                        <input
+                            name="receiptToken"
+                            type="text"
+                            required
+                            minlength="43"
+                            maxlength="43"
+                            pattern="[A-Za-z0-9_-]{43}"
+                            autocomplete="off"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            aria-describedby="homeward-receipt-help"
+                        />
+                    </label>
+                    <span id="homeward-receipt-help">由 43 位字母、数字、短横线或下划线组成。</span>
+                    <button class="homeward-button" type="submit">查询进度</button>
+                </form>
+                <p class="homeward-receipt-message" data-homeward-receipt-message role="status" aria-live="polite"></p>
+                <section
+                    class="homeward-receipt-result"
+                    data-homeward-receipt-result
+                    hidden
+                    aria-label="处理进度"
+                    aria-live="polite"
+                >
+                    <div class="homeward-receipt-result-head">
+                        <span class="homeward-kicker">当前进度</span>
+                        <h2 data-receipt-status></h2>
+                    </div>
+                    <ol class="homeward-receipt-steps" data-receipt-steps hidden>
+                        <li data-receipt-step="submitted"><span>01</span><div><strong>已提交</strong><small>线索已进入处理队列</small></div></li>
+                        <li data-receipt-step="processing"><span>02</span><div><strong>处理中 / 已联系</strong><small>管理员正在核实线索</small></div></li>
+                        <li data-receipt-step="resolved"><span>03</span><div><strong>已解决</strong><small>线索已完成闭环</small></div></li>
+                    </ol>
+                    <p class="homeward-receipt-invalid-note" data-receipt-invalid-note hidden>
+                        经核实该线索暂无法采用，感谢您提供的帮助。
+                    </p>
+                    <dl class="homeward-receipt-times">
+                        <div>
+                            <dt>提交时间</dt>
+                            <dd><time data-receipt-submitted></time></dd>
+                        </div>
+                        <div>
+                            <dt>更新时间</dt>
+                            <dd><time data-receipt-updated></time></dd>
+                        </div>
+                    </dl>
+                    <p class="homeward-receipt-public-message" data-receipt-public-message></p>
+                </section>
+                <noscript><p>请启用 JavaScript 后查询线索进度。</p></noscript>
+            </div>
         </main>
         <script defer src="/plugins/homeward/assets/static/homeward/homeward-common.js"></script>
         <script defer src="/plugins/homeward/assets/static/homeward/homeward-receipt.js"></script>

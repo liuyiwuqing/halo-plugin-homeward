@@ -108,7 +108,7 @@ spec:
           validation: required
           help: 可搜索并选择一个或多个 Halo 用户。
     - group: ai
-      label: AI 解析
+      label: AI 辅助
       value:
         enabled: true
         modelName: ""
@@ -116,9 +116,9 @@ spec:
       formSchema:
         - $formkit: switch
           name: enabled
-          label: 启用 AI 解析
+          label: 启用 AI 辅助
           value: true
-          help: AI 只负责生成待核对草稿，不会自动保存或发布案例。
+          help: AI 用于导入解析、案例质检、线索/申请分析、公开表单整理与工作简报，只生成建议与待核对草稿，不会自动保存或发布案例。
         - $formkit: aiModelSelector
           name: modelName
           label: 文本与网页解析模型

@@ -45,6 +45,24 @@ class HomewardExtensionResourcesTest {
     }
 
     @Test
+    void versionAndAiAssistResourcesAreUpdatedForOneFive() throws Exception {
+        var gradleProperties = java.nio.file.Files.readString(java.nio.file.Path.of("gradle.properties"));
+        assertThat(gradleProperties).contains("version=1.5.0");
+        try (var plugin = getClass().getResourceAsStream("/plugin.yaml");
+             var roles = getClass().getResourceAsStream("/extensions/roleTemplates.yaml");
+             var settings = getClass().getResourceAsStream("/extensions/settings.yaml")) {
+            assertThat(plugin).isNotNull();
+            String pluginYaml = new String(plugin.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(pluginYaml).contains("version: \"1.5.0\"").contains("requires: \">=2.28.0\"");
+            String roleYaml = new String(roles.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(roleYaml).contains("\"ai\"")
+                .contains("/apis/public.homeward.muyin.site/v1alpha1/assist/organize");
+            String settingsYaml = new String(settings.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(settingsYaml).contains("案例质检", "公开表单整理", "工作简报");
+        }
+    }
+
+    @Test
     void aiSettingsUseThePublicFoundationModelSelector() throws Exception {
         try (var input = getClass().getResourceAsStream("/extensions/settings.yaml")) {
             assertThat(input).isNotNull();

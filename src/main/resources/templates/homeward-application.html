@@ -9,33 +9,92 @@
   <link rel="stylesheet" href="/plugins/homeward/assets/static/homeward/homeward-application.css" />
 </head>
 <body class="homeward-public-body">
-<main class="homeward-application-page">
-  <nav class="homeward-case-nav"><a href="/homeward">← 全部寻亲档案</a><a href="/homeward/receipts">查询线索进度</a></nav>
-  <header><p class="homeward-kicker">归航寻亲 · 人工审核</p><h1>提交寻亲申请</h1>
-    <p>先留下基本情况与联系方式，管理员会联系您核实。审核通过后仍需整理、核对资料再发布。</p></header>
-  <p class="homeward-form__message" data-application-availability role="status">正在确认申请服务…</p>
-  <form class="homeward-form" data-application-form hidden>
-    <h2>寻亲资料</h2>
-    <div class="homeward-form__row">
-      <label>寻亲人员姓名<input name="personName" maxlength="80" required /></label>
-      <label>失踪时间 <span>选填，可填写大致时间</span><input name="missingDate" maxlength="40" /></label>
+<main class="homeward-application-page" id="homeward-application-page">
+  <nav class="homeward-case-nav" aria-label="返回导航"><a class="homeward-pill-link" href="/homeward">← 全部寻亲档案</a><a class="homeward-pill-link" href="/homeward/receipts">查询线索进度</a></nav>
+  <header class="homeward-application-heading">
+    <p class="homeward-kicker">归航寻亲 · 人工审核</p>
+    <h1>提交寻亲申请</h1>
+    <p>先留下基本情况与联系方式，管理员会联系您核实。审核通过后仍需整理、核对资料再发布。</p>
+  </header>
+  <div class="homeward-application-layout">
+    <aside class="homeward-application-aside" aria-label="申请说明">
+      <section class="homeward-application-aside-card">
+        <span class="homeward-kicker">办理流程</span>
+        <ol class="homeward-application-steps">
+          <li><span>01</span><div><strong>填写资料</strong><p>留下寻亲人员基本情况与您的核实联系方式。</p></div></li>
+          <li><span>02</span><div><strong>管理员核实</strong><p>审核通过后先转为待核对草稿，不会直接公开。</p></div></li>
+          <li><span>03</span><div><strong>核对后发布</strong><p>资料与授权确认无误后再展示到公益页面。</p></div></li>
+        </ol>
+      </section>
+      <section class="homeward-application-aside-card">
+        <span class="homeward-kicker">提交前准备</span>
+        <ul class="homeward-application-prep">
+          <li>寻亲人员姓名、失踪时间与大致地点</li>
+          <li>能描述清楚的体貌特征与失踪经过</li>
+          <li>可靠的联系方式与可核实的来源线索</li>
+        </ul>
+      </section>
+      <section class="homeward-application-aside-card is-quiet">
+        <span class="homeward-kicker">隐私说明</span>
+        <p>申请人姓名、关系和联系方式仅供管理员核实，不会自动写入公开档案。请勿提交身份证号、银行卡号等无关敏感信息。</p>
+      </section>
+    </aside>
+    <div class="homeward-application-card">
+      <p class="homeward-form__message" data-application-availability role="status">正在确认申请服务…</p>
+      <form class="homeward-form" data-application-form hidden>
+        <section class="homeward-form-section">
+          <h2>寻亲资料</h2>
+          <div class="homeward-form__row">
+            <label>寻亲人员姓名<input name="personName" maxlength="80" required /></label>
+            <label>性别 <span>选填</span><select name="gender"><option value="">未填写</option><option value="男">男</option><option value="女">女</option><option value="其他">其他</option></select></label>
+          </div>
+          <div class="homeward-form__row">
+            <label>失踪时间 <span>选填，可填写大致时间</span><input name="missingDate" maxlength="40" /></label>
+            <label>失踪地点<input name="missingLocation" maxlength="200" required placeholder="城市、区县或大致地点" /></label>
+          </div>
+          <label>详细情况 <span>20～4000 字 · <em data-application-char-count>0 / 4000</em></span><textarea name="description" minlength="20" maxlength="4000" required rows="7" placeholder="请描述失踪经过、体貌特征及已经采取的寻找措施；可先口述，再用 AI 帮我整理。"></textarea></label>
+          <div class="homeward-ai-organize">
+            <button class="homeward-button homeward-button--quiet" type="button" data-application-ai hidden disabled><span data-application-ai-label>AI 帮我整理</span></button>
+            <small>只整理当前填写内容为书面说明，不会自动提交，可继续修改。</small>
+          </div>
+          <label>资料来源链接 <span>选填</span><input type="url" name="sourceUrl" maxlength="1000" placeholder="https://" /></label>
+        </section>
+        <section class="homeward-form-section">
+          <h2>联系核实</h2>
+          <div class="homeward-form__row">
+            <label>申请人姓名<input name="applicantName" maxlength="80" autocomplete="name" required /></label>
+            <label>与寻亲人员的关系<input name="relationship" maxlength="80" required /></label>
+          </div>
+          <label>联系方式<input name="contact" maxlength="120" autocomplete="tel" required /></label>
+          <p class="homeward-form-note">联系方式仅供管理员核实，不会自动写入公开档案。照片及其他证明材料可在联系核实时补充。</p>
+        </section>
+        <section class="homeward-form-section">
+          <h2>授权确认</h2>
+          <label class="homeward-application-consent"><input type="checkbox" name="consent" required /><span>我确认有权提供以上资料，理解资料须经核实后发布，并同意管理员使用所留联系方式进行核实。</span></label>
+        </section>
+        <label class="homeward-honeypot" aria-hidden="true">网站<input name="website" tabindex="-1" autocomplete="off" /></label>
+        <p data-application-message class="homeward-form__message" role="status" aria-live="polite"></p>
+        <div class="homeward-form__footer">
+          <p class="homeward-form-note">提交后可保存成功提示；资料审核前不会公开。</p>
+          <button class="homeward-button homeward-button--submit" type="submit"><span data-application-submit-label>提交申请</span><span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+      <section class="homeward-application-success" data-application-success hidden aria-live="polite">
+        <span class="homeward-success-mark" aria-hidden="true">✓</span>
+        <h2>申请已提交</h2>
+        <p data-application-success-message></p>
+        <ul class="homeward-application-success-steps">
+          <li>管理员会通过您留下的联系方式核实资料与授权。</li>
+          <li>核实后先转为待核对草稿，确认无误后再发布到公益页。</li>
+        </ul>
+        <div class="homeward-success-actions">
+          <a class="homeward-button" href="/homeward">返回全部寻亲档案</a>
+          <a class="homeward-button homeward-button--quiet" href="/homeward/receipts">查询线索进度</a>
+        </div>
+      </section>
+      <noscript><p>请启用 JavaScript 后提交申请。</p></noscript>
     </div>
-    <label>失踪地点<input name="missingLocation" maxlength="200" required placeholder="城市、区县或大致地点" /></label>
-    <label>详细情况 <span>20～4000 字</span><textarea name="description" minlength="20" maxlength="4000" required rows="6" placeholder="请描述失踪经过、体貌特征及已经采取的寻找措施。"></textarea></label>
-    <label>资料来源链接 <span>选填</span><input type="url" name="sourceUrl" maxlength="1000" placeholder="https://" /></label>
-    <h2>仅用于联系核实</h2>
-    <div class="homeward-form__row">
-      <label>申请人姓名<input name="applicantName" maxlength="80" autocomplete="name" required /></label>
-      <label>与寻亲人员的关系<input name="relationship" maxlength="80" required /></label>
-    </div>
-    <label>联系方式<input name="contact" maxlength="120" autocomplete="tel" required /></label>
-    <p>申请人姓名、关系和联系方式仅供管理员核实，不会自动写入公开档案。请勿提交身份证号、银行卡号等无关敏感信息。照片及其他证明材料可在联系核实时补充。</p>
-    <label class="homeward-application-consent"><input type="checkbox" name="consent" required />我确认有权提供以上资料，理解资料须经核实后发布，并同意管理员使用所留联系方式进行核实。</label>
-    <label class="homeward-honeypot" aria-hidden="true">网站<input name="website" tabindex="-1" autocomplete="off" /></label>
-    <p data-application-message class="homeward-form__message" role="status" aria-live="polite"></p>
-    <button class="homeward-button" type="submit">提交申请</button>
-  </form>
-  <noscript><p>请启用 JavaScript 后提交申请。</p></noscript>
+  </div>
 </main>
 <script defer src="/plugins/homeward/assets/static/homeward/homeward-common.js"></script>
 <script defer src="/plugins/homeward/assets/static/homeward/homeward-application.js"></script>

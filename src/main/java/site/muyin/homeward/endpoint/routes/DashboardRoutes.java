@@ -10,6 +10,8 @@ import reactor.core.publisher.Mono;
 import site.muyin.homeward.enums.CaseStatus;
 import site.muyin.homeward.enums.ClueStatus;
 import site.muyin.homeward.model.DashboardStats;
+import site.muyin.homeward.scheme.CaseApplication;
+import site.muyin.homeward.service.CaseApplicationService;
 import site.muyin.homeward.service.ClueReportService;
 import site.muyin.homeward.service.MissingPersonCaseService;
 
@@ -23,6 +25,8 @@ public class DashboardRoutes {
     private final MissingPersonCaseService caseService;
 
     private final ClueReportService clueService;
+
+    private final CaseApplicationService applicationService;
 
     public RouterFunction<ServerResponse> consoleRoutes() {
         return SpringdocRouteBuilder.route()
@@ -39,13 +43,17 @@ public class DashboardRoutes {
                 caseService.countAll(),
                 caseService.countByStatus(CaseStatus.PUBLISHED),
                 caseService.countByStatus(CaseStatus.FOUND),
-                clueService.countByStatus(ClueStatus.PENDING)
+                clueService.countByStatus(ClueStatus.PENDING),
+                applicationService.countByStatus(CaseApplication.Status.PENDING),
+                caseService.countByStatus(CaseStatus.DRAFT)
             )
             .map(tuple -> DashboardStats.builder()
                 .totalCases(tuple.getT1())
                 .publishedCases(tuple.getT2())
                 .foundCases(tuple.getT3())
                 .pendingClues(tuple.getT4())
+                .pendingApplications(tuple.getT5())
+                .draftCases(tuple.getT6())
                 .build())
             .flatMap(response -> ServerResponse.ok().bodyValue(response));
     }

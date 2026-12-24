@@ -43,6 +43,8 @@ public class HomewardPlugin extends BasePlugin {
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getTitle()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.personName", String.class)
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getPersonName()));
+            indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.gender", String.class)
+                .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getGender()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, String>single("spec.missingLocation", String.class)
                 .indexFunc(item -> item.getSpec() == null ? null : item.getSpec().getMissingLocation()));
             indexSpecs.add(IndexSpecs.<MissingPersonCase, Integer>single("spec.priority", Integer.class)

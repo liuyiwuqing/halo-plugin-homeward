@@ -40,6 +40,9 @@ public class ClueReport extends AbstractExtension {
         @Schema(description = "提交人姓名", maxLength = 80)
         private String submitterName;
 
+        @Schema(description = "提交人身份", maxLength = 40)
+        private String submitterRole;
+
         @Schema(description = "联系方式", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 120)
         private String contact;
 
@@ -75,6 +78,27 @@ public class ClueReport extends AbstractExtension {
 
         @Schema(description = "内部处理记录，不向公众公开")
         private List<ProcessingRecord> processingHistory = new ArrayList<>();
+
+        @Schema(description = "AI 线索摘要", maxLength = 500)
+        private String aiSummary;
+
+        @Schema(description = "AI 线索标签")
+        private List<String> aiTags;
+
+        @Schema(description = "AI 优先级：HIGH/MEDIUM/LOW", maxLength = 20)
+        private String aiPriority;
+
+        @Schema(description = "AI 建议回复", maxLength = 1000)
+        private String aiSuggestedReply;
+
+        @Schema(description = "AI 建议处理备注", maxLength = 1000)
+        private String aiSuggestedProcessNote;
+
+        @Schema(description = "AI 分析时间")
+        private Instant aiAnalyzedAt;
+
+        @Schema(description = "AI 分析模型", maxLength = 120)
+        private String aiModelName;
     }
 
     @Data

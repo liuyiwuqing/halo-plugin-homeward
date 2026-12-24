@@ -9,6 +9,9 @@ public class ClueSubmitRequest {
     @Schema(description = "提交人姓名", maxLength = 80)
     private String submitterName;
 
+    @Schema(description = "提交人身份", maxLength = 40)
+    private String submitterRole;
+
     @Schema(description = "联系方式", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 120)
     private String contact;
 

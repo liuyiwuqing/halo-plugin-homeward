@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { VButton, VEmpty, VLoading, VPagination } from '@halo-dev/components'
 import RiCalendarEventLine from '~icons/ri/calendar-event-line'
 import RiMapPin2Line from '~icons/ri/map-pin-2-line'
@@ -6,8 +7,9 @@ import RiSearchLine from '~icons/ri/search-line'
 import type { CaseStatus, MissingPersonCaseVO } from '@/type'
 
 type CaseFilter = 'ALL' | CaseStatus
+type BatchAction = 'publish' | 'mark-found' | 'archive'
 
-defineProps<{
+const props = defineProps<{
   cases: MissingPersonCaseVO[]
   page: number
   size: number
@@ -17,6 +19,7 @@ defineProps<{
   keyword: string
   statusFilter: CaseFilter
   actionName?: string
+  batchBusy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +31,7 @@ const emit = defineEmits<{
   edit: [value: MissingPersonCaseVO]
   action: [value: MissingPersonCaseVO, action: 'publish' | 'archive' | 'mark-found']
   delete: [value: MissingPersonCaseVO]
+  'batch-action': [value: { names: string[]; action: BatchAction }]
 }>()
 
 const filters: Array<{ value: CaseFilter; label: string }> = [
@@ -43,6 +47,60 @@ const statusLabels: Record<CaseStatus, string> = {
   PUBLISHED: '展示中',
   FOUND: '已找到',
   ARCHIVED: '已归档',
+}
+
+const selected = ref<string[]>([])
+const selectedSet = computed(() => new Set(selected.value))
+const selectable = computed(() => props.cases.filter((item) => Boolean(item.name)))
+const allSelected = computed(
+  () =>
+    selectable.value.length > 0 &&
+    selectable.value.every((item) => item.name && selectedSet.value.has(item.name)),
+)
+const someSelected = computed(() => selected.value.length > 0 && !allSelected.value)
+
+watch(
+  () => [props.page, props.statusFilter, props.keyword] as const,
+  () => {
+    selected.value = []
+  },
+)
+watch(
+  () => props.cases,
+  () => {
+    const available = new Set(props.cases.map((item) => item.name).filter(Boolean))
+    selected.value = selected.value.filter((name) => available.has(name))
+  },
+)
+watch(
+  () => props.loading,
+  (value) => {
+    if (value) selected.value = []
+  },
+)
+
+function toggle(name?: string) {
+  if (!name) return
+  selected.value = selectedSet.value.has(name)
+    ? selected.value.filter((item) => item !== name)
+    : [...selected.value, name]
+}
+
+function toggleAll() {
+  if (allSelected.value) {
+    selected.value = []
+    return
+  }
+  selected.value = selectable.value.map((item) => item.name!).filter(Boolean)
+}
+
+function batchAction(action: BatchAction) {
+  if (!selected.value.length || props.batchBusy) return
+  emit('batch-action', { names: [...selected.value], action })
+}
+
+function clearSelection() {
+  selected.value = []
 }
 
 function fallbackName(item: MissingPersonCaseVO) {
@@ -95,17 +153,87 @@ function updateKeyword(event: Event) {
       </div>
     </div>
 
+    <div v-if="selected.length" class="homeward-batch-bar" data-testid="case-batch-bar">
+      <span class="homeward-batch-count">已选 <strong>{{ selected.length }}</strong> 条</span>
+      <div class="homeward-batch-actions">
+        <VButton
+          data-testid="batch-publish"
+          size="sm"
+          color="neutral"
+          variant="solid"
+          v-permission="['plugin:homeward:console:manage']"
+          :disabled="batchBusy"
+          @click="batchAction('publish')"
+        >
+          批量发布
+        </VButton>
+        <VButton
+          data-testid="batch-mark-found"
+          size="sm"
+          color="neutral"
+          variant="solid"
+          v-permission="['plugin:homeward:console:manage']"
+          :disabled="batchBusy"
+          @click="batchAction('mark-found')"
+        >
+          批量标记已找到
+        </VButton>
+        <VButton
+          data-testid="batch-archive"
+          size="sm"
+          color="neutral"
+          variant="solid"
+          v-permission="['plugin:homeward:console:manage']"
+          :disabled="batchBusy"
+          @click="batchAction('archive')"
+        >
+          批量归档
+        </VButton>
+        <VButton
+          data-testid="batch-clear"
+          size="sm"
+          :disabled="batchBusy"
+          @click="clearSelection"
+        >
+          取消选择
+        </VButton>
+      </div>
+    </div>
+
     <div v-if="loading" class="homeward-loading-state" role="status">
       <VLoading />
       <p>正在加载案例…</p>
     </div>
     <div v-else-if="cases.length" class="homeward-case-list">
+      <div class="homeward-list-selectbar">
+        <label class="homeward-check">
+          <input
+            data-testid="case-select-all"
+            type="checkbox"
+            :checked="allSelected"
+            :indeterminate="someSelected"
+            :disabled="!selectable.length"
+            @change="toggleAll"
+          />
+          <span>全选本页</span>
+        </label>
+      </div>
       <article v-for="item in cases" :key="item.name" class="homeward-case-row">
+        <label class="homeward-check homeward-row-check">
+          <input
+            :data-testid="`select-case-${item.name}`"
+            type="checkbox"
+            :checked="Boolean(item.name && selectedSet.has(item.name))"
+            :aria-label="`选择案例 ${item.title || item.personName || item.name}`"
+            @change="toggle(item.name)"
+          />
+        </label>
         <div class="homeward-case-cover">
           <img
             v-if="item.coverImage"
             :src="item.coverImage"
             :alt="`${item.personName || '寻亲案例'}的案例封面`"
+            loading="lazy"
           />
           <span v-else>{{ fallbackName(item) }}</span>
         </div>
@@ -117,6 +245,7 @@ function updateKeyword(event: Event) {
             >
               {{ statusLabels[item.status || 'DRAFT'] }}
             </span>
+            <span v-if="item.sourceName" class="homeward-source-chip">{{ item.sourceName }}</span>
           </div>
           <p class="homeward-case-person">{{ item.personName || '姓名待补充' }}</p>
           <div class="homeward-case-facts">

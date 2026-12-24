@@ -13,12 +13,38 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.server.RouterFunctions;
 import reactor.core.publisher.Mono;
 import site.muyin.homeward.endpoint.routes.CaseApplicationRoutes;
 import site.muyin.homeward.scheme.CaseApplication;
 import site.muyin.homeward.service.CaseApplicationService;
 
 class CaseApplicationRoutesTest {
+    @Test
+    void configExposesEnabledAndAiAssistFlagsWithNoStore() {
+        var service = mock(CaseApplicationService.class);
+        when(service.enabled()).thenReturn(Mono.just(true));
+        when(service.aiAssistEnabled()).thenReturn(Mono.just(true));
+        var routes = new CaseApplicationRoutes(service);
+        var client = WebTestClient.bindToRouterFunction(
+            RouterFunctions.route().GET("/config", routes::config).build()).build();
+
+        client.get().uri("/config").exchange()
+            .expectStatus().isOk()
+            .expectHeader().valueEquals("Cache-Control", "no-store")
+            .expectBody()
+            .jsonPath("$.enabled").isEqualTo(true)
+            .jsonPath("$.aiAssistEnabled").isEqualTo(true);
+
+        when(service.enabled()).thenReturn(Mono.just(false));
+        when(service.aiAssistEnabled()).thenReturn(Mono.just(false));
+        client.get().uri("/config").exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.enabled").isEqualTo(false)
+            .jsonPath("$.aiAssistEnabled").isEqualTo(false);
+    }
+
     @Test
     void reviewUsesTheAuthenticatedOperator() {
         var service = mock(CaseApplicationService.class);

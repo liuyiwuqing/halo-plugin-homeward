@@ -15,10 +15,18 @@ import run.halo.app.extension.PageRequestImpl;
 import site.muyin.homeward.enums.CaseStatus;
 
 /** 公开查询只接收搜索与分页参数，不接受 Console 的字段选择器和排序。 */
-public record MissingPersonCasePublicQuery(String keyword, int page, int size) {
+public record MissingPersonCasePublicQuery(String keyword, String gender, int page, int size) {
+
+    public MissingPersonCasePublicQuery(String keyword, int page, int size) {
+        this(keyword, null, page, size);
+    }
 
     public MissingPersonCasePublicQuery {
         keyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        gender = gender == null || gender.isBlank() ? null : gender.trim();
+        if (gender != null && gender.length() > 20) {
+            throw badRequest("性别筛选不能超过 20 个字符");
+        }
         if (keyword != null && keyword.length() > 120) {
             throw badRequest("搜索关键词不能超过 120 个字符");
         }
@@ -30,6 +38,7 @@ public record MissingPersonCasePublicQuery(String keyword, int page, int size) {
 
     public static MissingPersonCasePublicQuery from(MultiValueMap<String, String> params) {
         return new MissingPersonCasePublicQuery(params.getFirst("keyword"),
+            params.getFirst("gender"),
             positiveInteger(params.getFirst("page"), 1),
             positiveInteger(params.getFirst("size"), 20));
     }
@@ -46,6 +55,9 @@ public record MissingPersonCasePublicQuery(String keyword, int page, int size) {
         if (keyword != null) {
             options.andQuery(or(contains("spec.personName", keyword),
                 contains("spec.title", keyword), contains("spec.missingLocation", keyword)));
+        }
+        if (gender != null) {
+            options.andQuery(equal("spec.gender", gender));
         }
         return options.build();
     }

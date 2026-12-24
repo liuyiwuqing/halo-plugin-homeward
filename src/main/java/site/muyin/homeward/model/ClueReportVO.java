@@ -20,6 +20,8 @@ public class ClueReportVO {
 
     private String submitterName;
 
+    private String submitterRole;
+
     private String contact;
 
     private String content;
@@ -42,6 +44,20 @@ public class ClueReportVO {
 
     private List<ClueReport.ProcessingRecord> processingHistory;
 
+    private String aiSummary;
+
+    private List<String> aiTags;
+
+    private String aiPriority;
+
+    private String aiSuggestedReply;
+
+    private String aiSuggestedProcessNote;
+
+    private Instant aiAnalyzedAt;
+
+    private String aiModelName;
+
     public static ClueReportVO from(ClueReport source) {
         var vo = new ClueReportVO();
         vo.setName(source.getMetadata() == null ? null : source.getMetadata().getName());
@@ -53,6 +69,7 @@ public class ClueReportVO {
         vo.setCaseSlug(spec.getCaseSlug());
         vo.setCaseTitle(spec.getCaseTitle());
         vo.setSubmitterName(spec.getSubmitterName());
+        vo.setSubmitterRole(spec.getSubmitterRole());
         vo.setContact(spec.getContact());
         vo.setContent(spec.getContent());
         vo.setLocation(spec.getLocation());
@@ -65,6 +82,13 @@ public class ClueReportVO {
         vo.setUpdatedAt(spec.getUpdatedAt());
         vo.setProcessingHistory(spec.getProcessingHistory() == null
             ? List.of() : List.copyOf(spec.getProcessingHistory()));
+        vo.setAiSummary(spec.getAiSummary());
+        vo.setAiTags(spec.getAiTags() == null ? null : List.copyOf(spec.getAiTags()));
+        vo.setAiPriority(spec.getAiPriority());
+        vo.setAiSuggestedReply(spec.getAiSuggestedReply());
+        vo.setAiSuggestedProcessNote(spec.getAiSuggestedProcessNote());
+        vo.setAiAnalyzedAt(spec.getAiAnalyzedAt());
+        vo.setAiModelName(spec.getAiModelName());
         return vo;
     }
 }

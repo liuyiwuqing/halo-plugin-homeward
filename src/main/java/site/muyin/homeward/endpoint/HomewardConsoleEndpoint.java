@@ -8,6 +8,7 @@ import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import run.halo.app.core.extension.endpoint.CustomEndpoint;
 import run.halo.app.extension.GroupVersion;
+import site.muyin.homeward.endpoint.routes.AiRoutes;
 import site.muyin.homeward.endpoint.routes.AutoImportRoutes;
 import site.muyin.homeward.endpoint.routes.CaseApplicationRoutes;
 import site.muyin.homeward.endpoint.routes.ClueReportRoutes;
@@ -32,9 +33,12 @@ public class HomewardConsoleEndpoint implements CustomEndpoint {
 
     private final AutoImportRoutes autoImportRoutes;
 
+    private final AiRoutes aiRoutes;
+
     @Override
     public RouterFunction<ServerResponse> endpoint() {
         return SpringdocRouteBuilder.route()
+            .nest(RequestPredicates.path("ai"), aiRoutes::consoleRoutes)
             .nest(RequestPredicates.path("applications"), applicationRoutes::consoleRoutes)
             .nest(RequestPredicates.path("auto-import"), autoImportRoutes::consoleRoutes)
             .nest(RequestPredicates.path("cases"), caseRoutes::consoleRoutes)

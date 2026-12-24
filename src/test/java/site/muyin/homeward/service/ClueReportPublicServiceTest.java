@@ -3,8 +3,10 @@ package site.muyin.homeward.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
@@ -23,6 +25,7 @@ import run.halo.app.extension.ReactiveExtensionClient;
 import run.halo.app.notification.NotificationCenter;
 import run.halo.app.notification.NotificationReasonEmitter;
 import run.halo.app.plugin.ReactiveSettingFetcher;
+import site.muyin.homeward.ai.HomewardAiAssistService;
 import site.muyin.homeward.model.ClueSubmitRequest;
 import site.muyin.homeward.notify.ClueSubmittedNotifyService;
 import site.muyin.homeward.scheme.ClueReport;
@@ -43,7 +46,7 @@ class ClueReportPublicServiceTest {
     private final ClueReportServiceImpl service = new ClueReportServiceImpl(client,
         new HomewardPublicSettings(settings), new ClueProtectionService(),
         new ClueSubmittedNotifyService(mock(NotificationReasonEmitter.class),
-            mock(NotificationCenter.class), settings));
+            mock(NotificationCenter.class), settings), java.util.Optional.empty());
 
     @BeforeEach
     void configure() {
@@ -109,6 +112,60 @@ class ClueReportPublicServiceTest {
             .isNotEqualTo(result.getReceiptToken());
         assertThat(stored.getValue().toString()).doesNotContain(result.getReceiptToken());
         assertRejected(validClue(), HttpStatus.TOO_MANY_REQUESTS, "提交太频繁");
+    }
+
+    @Test
+    void submitTrimsAndSavesSubmitterRole() {
+        var request = validClue();
+        request.setSubmitterRole(" 亲属 ");
+
+        var result = service.submit("person-a", request, serverRequest())
+            .block(Duration.ofSeconds(1));
+
+        assertThat(result.getStatus()).isEqualTo("PENDING");
+        var stored = ArgumentCaptor.forClass(ClueReport.class);
+        verify(client).create(stored.capture());
+        assertThat(stored.getValue().getSpec().getSubmitterRole()).isEqualTo("亲属");
+    }
+
+    @Test
+    void oversizedSubmitterRoleIsRejected() {
+        var request = validClue();
+        request.setSubmitterRole("x".repeat(41));
+        assertRejected(request, HttpStatus.BAD_REQUEST, "长度限制");
+    }
+
+    @Test
+    void submitTriggersAiAnalysisWithoutBlockingOrFailingSubmission() {
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.analyzeClueQuietly(any())).thenReturn(Mono.<Void>never());
+        var aiService = serviceWithAi(ai);
+
+        var result = aiService.submit("person-a", validClue(), serverRequest())
+            .block(Duration.ofSeconds(2));
+
+        assertThat(result.getStatus()).isEqualTo("PENDING");
+        verify(ai, timeout(1000)).analyzeClueQuietly(argThat(name -> name.startsWith("homeward-clue-")));
+    }
+
+    @Test
+    void submitIgnoresAiTriggerError() {
+        var ai = mock(HomewardAiAssistService.class);
+        when(ai.analyzeClueQuietly(any())).thenReturn(Mono.error(new IllegalStateException("ai down")));
+        var aiService = serviceWithAi(ai);
+
+        var result = aiService.submit("person-a", validClue(), serverRequest())
+            .block(Duration.ofSeconds(1));
+
+        assertThat(result.getStatus()).isEqualTo("PENDING");
+        verify(ai, timeout(1000)).analyzeClueQuietly(argThat(name -> name.startsWith("homeward-clue-")));
+    }
+
+    private ClueReportServiceImpl serviceWithAi(HomewardAiAssistService ai) {
+        return new ClueReportServiceImpl(client, new HomewardPublicSettings(settings),
+            new ClueProtectionService(),
+            new ClueSubmittedNotifyService(mock(NotificationReasonEmitter.class),
+                mock(NotificationCenter.class), settings), java.util.Optional.of(ai));
     }
 
     @Test

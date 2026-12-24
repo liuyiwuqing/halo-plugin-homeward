@@ -4,6 +4,7 @@
   function mountClues(container, settings) {
     if (!settings.clueSubmissionEnabled) return;
     const minimum = Math.max(1, Number(settings.minContentLength) || 10);
+    const aiEnabled = Boolean(settings.aiAssistEnabled);
     const host = document.createElement('div');
     host.innerHTML = `
       <div class="homeward-dialog" data-homeward-dialog hidden>
@@ -15,14 +16,19 @@
             <h2 id="homeward-dialog-title">提供关于<br /><span data-homeward-case-title></span><br />的线索</h2>
             <p>${escapeHtml(settings.contactText || '提交内容仅用于线索核验，不会在公开页面展示。')}</p>
             <div class="homeward-dialog__privacy"><strong>隐私提示</strong><span>请勿填写与寻亲无关的身份证号、银行卡号等敏感信息。</span></div>
+            <div class="homeward-dialog__steps"><span>01</span>填写身份与线索内容 <span>02</span>提交后保存查询凭证</div>
           </div>
           <form id="homeward-clue-form" class="homeward-form" data-case-slug="">
             <div class="homeward-form__row">
               <label>您的姓名 <span>选填</span><input name="submitterName" autocomplete="name" maxlength="80" /></label>
-              <label>联系方式 <span>必填</span><input name="contact" autocomplete="tel" required maxlength="120" /></label>
+              <label>身份 <span>选填</span><select name="submitterRole"><option value="">请选择</option><option value="本人">本人</option><option value="亲属">亲属</option><option value="朋友">朋友</option><option value="目击者">目击者</option><option value="志愿者">志愿者</option><option value="其他">其他</option></select></label>
             </div>
-            <label>线索位置 <span>选填</span><input name="location" maxlength="200" placeholder="例如：城市、街道或地标" /></label>
-            <label>线索内容 <span>至少 ${minimum} 字</span><textarea name="content" rows="6" required minlength="${minimum}" maxlength="3000" placeholder="请说明发现时间、人物特征及其他有帮助的信息"></textarea></label>
+            <div class="homeward-form__row">
+              <label>联系方式 <span>必填</span><input name="contact" autocomplete="tel" required maxlength="120" /></label>
+              <label>线索位置 <span>选填</span><input name="location" maxlength="200" placeholder="例如：城市、街道或地标" /></label>
+            </div>
+            <label>线索内容 <span>至少 ${minimum} 字 · <em data-homeward-char-count>0 / 3000</em></span><textarea name="content" rows="6" required minlength="${minimum}" maxlength="3000" placeholder="请说明发现时间、人物特征、衣着及其他有帮助的信息；只填写线索，不要提交身份证号等敏感信息"></textarea></label>
+            ${aiEnabled ? `<div class="homeward-ai-organize"><button class="homeward-button homeward-button--quiet" type="button" data-homeward-clue-ai disabled><span data-homeward-ai-label>AI 帮我整理</span></button><small>仅整理当前填写内容为书面说明，不会自动提交，可继续修改。</small></div>` : ''}
             <label class="homeward-honeypot" aria-hidden="true">网站<input name="website" tabindex="-1" autocomplete="off" /></label>
             <div class="homeward-form__footer">
               <p class="homeward-form__message" data-homeward-message role="status" aria-live="polite"></p>
@@ -41,14 +47,20 @@
     container.appendChild(host);
     const dialog = host.querySelector('[data-homeward-dialog]');
     const form = host.querySelector('form');
-    const fields = Array.from(form.querySelectorAll('input[name], textarea[name]'));
+    const fields = Array.from(form.querySelectorAll('input[name], textarea[name], select[name]'));
     const message = form.querySelector('[data-homeward-message]');
     const submit = form.querySelector('[type="submit"]');
+    const textarea = form.querySelector('textarea[name="content"]');
+    const charCount = form.querySelector('[data-homeward-char-count]');
+    const aiButton = form.querySelector('[data-homeward-clue-ai]');
+    const aiLabel = form.querySelector('[data-homeward-ai-label]');
     // Drafts live only in memory and are keyed by case, never persisted in shared browser storage.
     const drafts = new Map();
     let activeSlug = '';
     let trigger = null;
     let closeTimer;
+    let aiPending = false;
+    let aiSlug = '';
 
     function stateFor(slug) {
       if (!drafts.has(slug))
@@ -59,6 +71,17 @@
       if (!activeSlug) return;
       const state = stateFor(activeSlug);
       state.values = Object.fromEntries(fields.map((field) => [field.name, field.value]));
+    }
+    function updateCounter() {
+      if (!charCount) return;
+      charCount.textContent = `${textarea.value.length} / 3000`;
+    }
+    function syncAiButton() {
+      if (!aiButton) return;
+      const pending = activeSlug ? stateFor(activeSlug).pending : false;
+      aiButton.disabled = aiPending || pending || textarea.value.trim().length < 10;
+      aiButton.setAttribute('aria-busy', aiPending ? 'true' : 'false');
+      if (aiLabel) aiLabel.textContent = aiPending ? '正在整理…' : 'AI 帮我整理';
     }
     function show(state) {
       fields.forEach((field) => {
@@ -83,7 +106,13 @@
         </article>`,
         )
         .join('');
+      updateCounter();
+      syncAiButton();
     }
+    form.addEventListener('input', () => {
+      updateCounter();
+      syncAiButton();
+    });
     form.addEventListener('click', async (event) => {
       const copy = event.target.closest('[data-homeward-receipt-copy]');
       const download = event.target.closest('[data-homeward-receipt-download]');
@@ -132,6 +161,56 @@
         }
       }
     });
+    if (aiButton) {
+      aiButton.addEventListener('click', async () => {
+        const slug = activeSlug;
+        if (!slug || aiPending || !textarea.value.trim() || textarea.value.trim().length < 10) return;
+        remember();
+        const state = stateFor(slug);
+        if (state.pending) return;
+        aiPending = true;
+        aiSlug = slug;
+        state.message = '正在整理为书面说明…';
+        state.status = '';
+        if (activeSlug === slug) {
+          message.textContent = state.message;
+          message.dataset.state = '';
+          syncAiButton();
+        }
+        try {
+          const body = {
+            kind: 'clue',
+            content: textarea.value.trim(),
+            location: (form.querySelector('[name="location"]').value || '').trim(),
+            submitterRole: (form.querySelector('[name="submitterRole"]').value || '').trim(),
+          };
+          const result = await fetchJson(`${API}/assist/organize`, {
+            method: 'POST',
+            body: JSON.stringify(body),
+          });
+          const text = typeof result?.text === 'string' ? result.text.trim() : '';
+          if (!text) throw new Error('AI 未返回整理结果，请稍后重试。');
+          state.values.content = text;
+          state.message = '已整理为书面说明，可继续修改后提交。';
+          state.status = 'success';
+          if (activeSlug === slug) {
+            textarea.value = text;
+            remember();
+            updateCounter();
+          }
+        } catch (error) {
+          state.message = error.message || 'AI 整理失败，请稍后重试。';
+          state.status = 'error';
+        } finally {
+          if (aiSlug === slug) aiPending = false;
+          if (activeSlug === slug) {
+            message.textContent = state.message;
+            message.dataset.state = state.status;
+            syncAiButton();
+          }
+        }
+      });
+    }
     function close() {
       remember();
       activeSlug = '';
@@ -173,7 +252,7 @@
         host
           .querySelector('[role="dialog"]')
           .querySelectorAll(
-            'button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), a[href]',
+            'button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled]), a[href]',
           ),
       ).filter((element) => !element.closest('[hidden]'));
       const first = focusable[0];
@@ -188,6 +267,7 @@
     });
     window.addEventListener('pagehide', () => {
       activeSlug = '';
+      aiPending = false;
       drafts.clear();
       form.reset();
       form.querySelector('[data-homeward-receipt-list]').innerHTML = '';
@@ -195,6 +275,8 @@
       dialog.hidden = true;
       dialog.classList.remove('is-open');
       document.documentElement.classList.remove('homeward-dialog-active');
+      updateCounter();
+      syncAiButton();
     });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();

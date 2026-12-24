@@ -1,11 +1,12 @@
 # 归航寻亲
 
-`homeward` 是一款 Halo 公益寻亲系统插件，支持公众查找案例、分享传播、提交寻亲申请与线索，以及管理员核实资料、发布案例、处理线索和结案。
+`homeward` 是一款 Halo 公益寻亲系统插件，支持公众查找案例、分享传播、提交寻亲申请与线索，以及管理员核实资料、发布案例、处理线索和结案。当前版本 `1.5.0`（要求 Halo `>=2.28.0`）。
 
 ## 功能
 
 - Console 管理页：`/console/homeward`
 - 案例导入：支持从公网 URL 抓取，或粘贴网页正文/HTML；解析结果先回填为草稿，人工核对后再保存
+- 案例管理增强：批量发布/标记找到/归档，确定性疑似重复检测，AI 质检与润色，公开列表支持性别筛选
 - 寻亲网自动导入：可设置周期与每次最大数量，从寻亲网最新列表抓取详情生成本地案例，并在后台概览手动“立即同步”
 - AI 案例导入：通过 `plugin-ai-foundation` 的结构化输出解析自然语言、网页、PDF、Word、TXT、Markdown 和 HTML 文档
 - 批量 AI 导入：支持最多 20 条网页/文本资料或文档并发解析，逐条进入案例编辑器核对
@@ -13,6 +14,7 @@
 - 案例详情页：`/homeward/cases/{slug}`，展示完整公开资料、来源、原图相册、更新时间，并支持复制链接、手机系统分享、本地二维码和 PNG 海报
 - 寻亲申请：`/homeward/apply`，申请默认关闭；开启后收集资料与授权，由管理员核实并转为草稿
 - 线索回执：`/homeward/receipts`，凭提交成功时获得的查询凭证查看处理进度
+- AI 辅助：案例质检、线索分析、申请预审、公开表单整理、工作简报（可关闭，失败有中文降级提示）
 - 404 增强：页面 GET 请求抛出 404 异常时显示独立公益 404 页面，保留 HTTP 404 状态和返回首页入口；使用单独的 404 展示数量
 - Public API：`/apis/public.homeward.muyin.site/v1alpha1/widget`
 - Console API：`/apis/console.homeward.muyin.site/v1alpha1/**`
@@ -24,9 +26,9 @@
 
 ## 公众浏览与提交
 
-- 公开案例列表：`GET /apis/public.homeward.muyin.site/v1alpha1/cases?keyword=&page=1&size=20`，返回 `page`、`size`、`total` 和 `items`；每页最多 50 条，只返回已发布案例。设置中的“公益页每页数量”控制默认分页大小。
+- 公开案例列表：`GET /apis/public.homeward.muyin.site/v1alpha1/cases?keyword=&gender=&page=1&size=20`，返回 `page`、`size`、`total` 和 `items`；每页最多 50 条，只返回已发布案例。`gender` 为可选性别筛选（去空白，最多 20 个字符，超长返回 400）。设置中的“公益页每页数量”控制默认分页大小。
 - 案例详情：`GET /apis/public.homeward.muyin.site/v1alpha1/cases/{slug}`。草稿、归档和已撤下案例返回 404；曾公开且已找到的案例返回 410，旧详情链接展示结案提示，不披露姓名、照片或原始资料。未曾公开的已找到案例仍返回 404。
-- 公益展示组件：`GET /apis/public.homeward.muyin.site/v1alpha1/widget`。保留原有展示契约，新增 `clueSubmissionEnabled`、`minContentLength`、`pageSize`；`surface=page` 使用公益页设置，不传则使用 404 展示设置。
+- 公益展示组件：`GET /apis/public.homeward.muyin.site/v1alpha1/widget`。保留原有展示契约，新增 `clueSubmissionEnabled`、`minContentLength`、`pageSize`、`publishedCases`、`foundCases`、`aiAssistEnabled`；`surface=page` 使用公益页设置，不传则使用 404 展示设置。关闭插件时 `publishedCases`/`foundCases` 为 0、`aiAssistEnabled` 为 false；只暴露汇总统计，不包含后台隐私字段。
 - 线索内容按案例隔离，切换案例不会携带另一个案例的未提交资料。提交失败时保留本案例输入，并区分资料校验失败、暂未开放、提交过频和网络故障。
 - 关闭“启用归航寻亲”会同时关闭公开列表、详情与线索提交；单独关闭线索提交仍可浏览已发布案例。
 - 公开页面和分享只使用公开资料，不展示后台联系电话或线索联系方式。资料的“最近更新”表示编辑时间，不代表重新核验。
@@ -41,7 +43,7 @@
 
 管理员在插件设置的“基础设置”中开启“允许公众提交寻亲申请”后，访客可以填写人员姓名、失踪时间和地点、详细情况、资料来源及私密联系信息，并确认资料授权。默认关闭；插件总开关关闭或设置读取失败时不接受申请。
 
-- 开放状态：`GET /apis/public.homeward.muyin.site/v1alpha1/applications/config`。
+- 开放状态：`GET /apis/public.homeward.muyin.site/v1alpha1/applications/config`，返回 `enabled` 与 `aiAssistEnabled`，禁止缓存。
 - 提交申请：`POST /apis/public.homeward.muyin.site/v1alpha1/applications`。详细情况需 20～4000 字，必须填写联系方式并确认授权；同一远端 IP 每自然小时最多 3 次通过基本校验的提交尝试。
 - 后台申请列表：`GET /apis/console.homeward.muyin.site/v1alpha1/applications/list`，支持分页和审核状态筛选。
 - 后台审核：`POST /apis/console.homeward.muyin.site/v1alpha1/applications/{name}/review`，操作为 `accept` 或 `reject`，备注最多 2000 字。
@@ -118,7 +120,48 @@ HTTP(S) 校验，不会被当作可信事实直接展示。
 - `GET /apis/console.homeward.muyin.site/v1alpha1/auto-import/status`
 - `POST /apis/console.homeward.muyin.site/v1alpha1/auto-import/run`
 
-定时与手动触发互斥，运行中再次手动触发返回 HTTP 409（“自动导入正在执行，请稍后再试”）。最近一次运行摘要保存在进程内存中，插件重启后清空；`nextRunAt` 在启用且已有执行记录时按上次尝试时间加周期计算。单轮失败会记录在摘要的 `errors` 中（最多 10 条简短中文消息），调度器不会因此抛错，下个周期继续尝试。Issue #2 涉及的配置同步已处理：`gradle.properties` 与 `src/main/resources/plugin.yaml` 中的版本号已统一为 `1.4.0`。
+定时与手动触发互斥，运行中再次手动触发返回 HTTP 409（“自动导入正在执行，请稍后再试”）。最近一次运行摘要保存在进程内存中，插件重启后清空；`nextRunAt` 在启用且已有执行记录时按上次尝试时间加周期计算。单轮失败会记录在摘要的 `errors` 中（最多 10 条简短中文消息），调度器不会因此抛错，下个周期继续尝试。Issue #2 涉及的配置同步已处理：`gradle.properties` 与 `src/main/resources/plugin.yaml` 中的版本号已统一为 `1.5.0`。
+
+## 批量状态与疑似重复
+
+- 批量更新状态：`POST /apis/console.homeward.muyin.site/v1alpha1/cases/batch/status`，请求体为 `{"names":["homeward-case-a"],"action":"publish"}`，`action` 支持 `publish`、`mark-found`、`archive`。会去除空白并去重，单次最多 100 条；逐条复用单条状态更新的副作用（`publishedAt`/`foundAt`/`updatedAt` 与状态标签），单条不存在或失败写入 `failed` 并继续处理，返回 `{"updated":N,"failed":[{"name":"...","message":"..."}]}`。非法 action、空 `names` 或超限返回 400 中文原因。
+- 疑似重复检测：`POST /apis/console.homeward.muyin.site/v1alpha1/cases/duplicates`，请求体为 `DuplicateCheckRequest`（`name` 排除自身，可空；标题、姓名、性别、出生日期、失踪日期、年龄、失踪地点、籍贯、来源链接）。对资料做去空白、去除常见标点、大小写不敏感与 URL 规范化后按确定性规则打分，返回 `score >= 35` 的前 5 条候选（降序），每条包含 `score` 与 `reasons`：
+  - 来源链接相同（同 URL 或可解析为同一寻亲网编号）：+60；
+  - 姓名完全相等：普通姓名 +40，`无名`、`不详`、`婴儿`、`男婴`、`女婴` 等常见泛称 +15；
+  - 失踪日期相同（非空）：+20；失踪地点相近（非空、至少 2 字且归一化相等或互相包含）：+15；籍贯相同（非空）：+10；性别相同且年龄（`missingAge` 或 `currentAge`）相同：+5。
+  - 已删除（`metadata.deletionTimestamp` 非空）的案例不参与。局限：仅基于文本规则，不处理同音字、别名、照片和复杂地址差异，结果仅供人工核对，不会自动合并案例。
+
+## AI 辅助
+
+复用 `plugin-ai-foundation` 与插件设置的“AI 辅助”分组（`enabled`、`modelName`；`documentModelName` 仍只用于文档导入），不改变现有导入行为。所有 AI 输出仅作人工核对参考，需管理员确认，不自动保存或发布。
+
+- 案例质检与润色：`POST /apis/console.homeward.muyin.site/v1alpha1/ai/case-review`，请求体为 `MissingPersonCaseVO`，只使用传入字段，不落库。返回 `qualityScore`（0–100 确定性计算：姓名 15、性别 5、失踪日期 10、失踪地点 15、籍贯 5、体貌特征 10、详细描述 15、封面 15、来源 5、联系方式 5，封顶 100；AI 不改变分数）、`missingFields`、`tips`（≤6 条，每条 ≤120 字）、`riskWarnings`（确定性 + AI，≤8 条：描述中疑似身份证号/手机号/银行卡号提示授权脱敏，出生日期晚于失踪日期或失踪日期晚于今天提示日期矛盾）、`summary`（≤200 字）、`suggestedTitle`（≤120 字）、`suggestedDescription`（≤4000 字）、`shareText`（≤500 字，清理联系电话/证件号/银行卡号/URL）、`modelName`、`generatedAt`、`aiGenerated`。
+- 线索分析：`POST /apis/console.homeward.muyin.site/v1alpha1/ai/clues/{name}/analyze`，读取线索并调用 AI，解析 JSON 后将 `aiSummary`、`aiTags`（≤5 个，每个 ≤20 字）、`aiPriority`（`HIGH`/`MEDIUM`/`LOW`，未知值回退 `MEDIUM`）、`aiSuggestedReply`、`aiSuggestedProcessNote`、`aiAnalyzedAt`、`aiModelName` 写回线索并返回分析结果。提示词不包含联系方式与联系人。新线索提交并完成通知后会异步触发一次自动分析，不阻塞提交，错误会被吞掉并记录简短日志。
+- 申请预审：`POST /apis/console.homeward.muyin.site/v1alpha1/ai/applications/{name}/review`，读取未删除的申请（不存在返回 404），合并确定性风险提示（描述中证件/手机号/银行卡号、日期非法或晚于今天）、确定性疑似重复提示（调用重复检测，格式化为 `[状态] 标题：原因1、原因2`，取前 3 条）与 AI 摘要/标签/风险/建议备注/建议回复，写回 `CaseApplication` 的 AI 字段并返回预审结果。提示词不包含申请人姓名与联系方式。新申请提交成功后同样异步触发一次自动预审。
+- 公开表单整理：`POST /apis/public.homeward.muyin.site/v1alpha1/assist/organize`，请求体为 `AiOrganizeRequest`（`kind` 为 `application` 或 `clue`，`personName`、`missingDate`、`missingLocation`、`content`、`submitterRole`）。`content` 去空白后要求 10–2000 字，其余字段分别不超过 80/40/200/40 字符，非法返回 400 中文原因。响应包含 `text`（≤1500 字纯文本段落，清理 Markdown 标题与代码块）和 `modelName`，响应头 `Cache-Control: no-store`；仅供前端回填，不自动提交。
+- 工作简报：`POST /apis/console.homeward.muyin.site/v1alpha1/ai/overview-brief`，读取案例总数与各状态数量、待处理线索数、待审核申请数、最近最多 5 条待处理线索摘要（优先 `aiSummary`，否则内容截断 200 字）、最近最多 5 条待审核申请摘要（优先 `aiSummary`，否则描述截断 200 字）和最多 5 条草稿标题，生成 3–5 条中文要点（≤1500 字，含今日重点、需要核实/风险、建议行动）；无待办时给出简短正常结论。
+- 降级：设置关闭或未配置可用语言模型时统一返回 `503` 中文 `AI 功能已关闭或未配置可用的语言模型`；模型调用失败或返回内容无法解析为 JSON 时统一返回 `502` 中文 `AI 分析失败，请检查 AI Foundation 模型配置`。公开配置接口的 `aiAssistEnabled` 与 widget 的 `aiAssistEnabled` 用于前端隐藏 AI 入口。
+- 公开整理限流：按 `HomewardRequestSupport.clientIp` 哈希（常量盐 `homeward-ai-assist`）每 IP 每 10 分钟最多 10 次，超限返回 `429` `AI 整理请求太频繁，请稍后再试`。限流 Map 在内存中过期清理并最多保留 10000 个 key；插件重启后计数重置，多实例部署不共享计数。
+- 隐私注意：AI 请求只发送必要业务资料——案例质检不发送联系人与电话，线索分析不发送联系方式与联系人，申请预审不发送申请人姓名与联系方式；日志只记录操作、模型名和异常类名，不输出联系方式和完整原文；AI 结果可能出错，发布前请人工核对事实、授权与脱敏。
+
+## 公开页面与后台交互（v2）
+
+### 公开页面
+- 列表与 404 页：暖纸底公益编辑视觉，Hero 从 widget 显示公开档案数与已标记团圆数（为 0 时隐藏）；搜索卡支持性别筛选 chips（全部/男/女/其他，写入 URL 并与关键词、分页联动）；卡片网格桌面 3 列、平板 2 列、手机 1 列，首卡加宽；保留加载、错误重试、空状态与骨架屏。
+- 案例详情：两栏布局，照片主图与相册支持灯箱预览（Esc 关闭、左右切换、点击遮罩/关闭按钮关闭、焦点归还、锁定滚动）；分享面板新增“复制转发文案”，只使用公开字段与档案链接，不包含联系电话等隐私；保留二维码、系统分享与海报生成。
+- 线索弹窗：桌面双栏布局，新增提交人身份（本人/亲属/朋友/目击者/志愿者/其他）、内容字数统计；当公开配置 `aiAssistEnabled` 为 true 时显示“AI 帮我整理”按钮，调用 `POST /apis/public.homeward.muyin.site/v1alpha1/assist/organize`，成功后仅回填可编辑文本，不自动提交，失败显示中文原因；原有草稿隔离、回执凭证与 pagehide 清理保持不变。
+- 寻亲申请页：双栏流程说明与表单卡片，新增选填性别、字数统计与“AI 帮我整理”按钮（根据 `/applications/config` 的 `aiAssistEnabled` 显隐），提交成功展示申请已提交卡片与后续步骤链接；失败保留输入。
+- 回执页：状态步骤时间线（已提交 → 处理中/已联系 → 已解决，无效线索有明确说明），只展示服务端返回的状态、时间与公开进度。
+- 不可用/结案页与海报统一直觉风格；海报仍为 1080 × 1600，二维码矩阵与四模块白边、无照片及跨域降级、长文本截断保持不变。
+
+### 后台控制台
+- 概览工作台：6 项指标（档案总数、展示中、已团圆、待处理线索、待审核申请、待核对草稿），点击跳转对应标签与筛选；新增按需“生成 AI 工作简报”卡片，展示中文要点、模型与时间，失败可重试，进入页面不会自动调用。
+- 案例管理：列表增加封面、来源标签与信息层级；支持多选、全选与批量发布/标记找到/归档（部分失败给出中文摘要并刷新）；筛选/翻页/搜索变化时清空选择。
+- 案例编辑器：分区表单、发布准备清单、疑似重复检查（填写姓名后自动检查并可重新检查）、AI 质检与润色面板（质量分、缺失项、风险与建议，可一键应用标题/描述、复制分享文案）；结果不会自动保存。
+- 批量导入：结果列表显示封面缩略图与保存状态，新增“全部保存为草稿”，逐条顺序创建、失败继续并汇总结果。
+- 线索与申请：列表显示提交人身份、AI 摘要与优先级；详情支持复制联系方式、AI 线索分析/申请预审、一键填入处理/审核备注与复制建议回复；申请详情显示性别与 AI 风险/疑似重复提示。
+- 通知深链：`/console/homeward?tab=clues&clue=<name>` 会在加载后打开对应标签并尝试打开线索详情，失败不影响其他操作。
+- AI 入口根据公开配置 `aiAssistEnabled` 显隐；AI 关闭/不可用返回 503、调用失败返回 502，限流与结果仅供人工参考的约束同上文 AI 辅助章节。
 
 ## 后续 AI 方向
 

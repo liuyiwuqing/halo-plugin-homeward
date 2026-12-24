@@ -11,9 +11,11 @@ import RiHeartPulseLine from '~icons/ri/heart-pulse-line'
 import RiRefreshLine from '~icons/ri/refresh-line'
 import RiWindowLine from '~icons/ri/window-line'
 import {
+  batchUpdateCaseStatus,
   deleteCase,
   deleteClue,
   getAutoImportStatus,
+  getClue,
   getDashboardStats,
   listCases,
   listClues,
@@ -86,7 +88,10 @@ const stats = ref<DashboardStats>({
   publishedCases: 0,
   foundCases: 0,
   pendingClues: 0,
+  pendingApplications: 0,
+  draftCases: 0,
 })
+const applicationInitialStatus = ref<string | undefined>(undefined)
 const autoImportStatus = ref<AutoImportStatus | null>(null)
 const autoImportLoading = ref(false)
 const autoImportRunning = ref(false)
@@ -115,6 +120,8 @@ const caseBatchImportResult = ref<CaseImportBatchPreview | null>(null)
 const caseBatchReviewed = ref<number[]>([])
 const batchResetConfirmation = ref(false)
 const batchReviewingIndex = ref<number | null>(null)
+const caseBatchSaving = ref(false)
+const caseBatchBusy = ref(false)
 const pendingDeleteCase = ref<MissingPersonCaseVO | null>(null)
 const deletingCase = ref(false)
 const caseActionName = ref('')
@@ -210,7 +217,17 @@ async function refreshStats() {
   statsLoadError.value = ''
   try {
     const result = await getDashboardStats()
-    if (requestId === statsRequestId) stats.value = result
+    if (requestId === statsRequestId) {
+      const source = (result || {}) as Partial<DashboardStats>
+      stats.value = {
+        totalCases: source.totalCases ?? 0,
+        publishedCases: source.publishedCases ?? 0,
+        foundCases: source.foundCases ?? 0,
+        pendingClues: source.pendingClues ?? 0,
+        pendingApplications: source.pendingApplications ?? 0,
+        draftCases: source.draftCases ?? 0,
+      }
+    }
   } catch (error) {
     if (requestId === statsRequestId) {
       statsLoadError.value = error instanceof Error ? error.message : '统计加载失败，请重试'
@@ -295,13 +312,19 @@ function paginateClues(value: { page: number; size: number }) {
 
 function navigateOverview(
   target:
-    { tab: 'cases'; status: 'ALL' | CaseStatus } | { tab: 'clues'; status: 'ALL' | ClueStatus },
+    | { tab: 'cases'; status: 'ALL' | CaseStatus }
+    | { tab: 'clues'; status: 'ALL' | ClueStatus }
+    | { tab: 'applications'; status: 'ALL' | 'PENDING' },
 ) {
   activeTab.value = target.tab
   if (target.tab === 'cases') {
     caseKeyword.value = ''
     caseQueryKeyword.value = ''
     return filterCases(target.status)
+  }
+  if (target.tab === 'applications') {
+    applicationInitialStatus.value = target.status === 'ALL' ? '' : 'PENDING'
+    return
   }
   clueKeyword.value = ''
   clueQueryKeyword.value = ''
@@ -571,7 +594,88 @@ async function confirmClueDelete() {
   }
 }
 
-onMounted(refreshAll)
+async function batchUpdateCases(value: {
+  names: string[]
+  action: 'publish' | 'mark-found' | 'archive'
+}) {
+  if (caseBatchBusy.value || !value.names.length) return
+  caseBatchBusy.value = true
+  try {
+    const result = await batchUpdateCaseStatus(value.names, value.action)
+    await refreshAll()
+    const updated = result?.updated ?? 0
+    const failed = result?.failed || []
+    const label =
+      value.action === 'publish' ? '发布' : value.action === 'mark-found' ? '标记已找到' : '归档'
+    setMessage(
+      `批量${label}完成：成功 ${updated} 条` +
+        (failed.length ? `，失败 ${failed.length} 条（${failed[0].name}：${failed[0].message}）` : ''),
+    )
+  } catch (error) {
+    setMessage(error instanceof Error ? error.message : '批量操作失败，请稍后重试')
+  } finally {
+    caseBatchBusy.value = false
+  }
+}
+
+async function saveAllBatchDrafts() {
+  if (caseBatchSaving.value || !caseBatchImportResult.value) return
+  caseBatchSaving.value = true
+  let saved = 0
+  const failures: string[] = []
+  try {
+    for (const item of caseBatchImportResult.value.items) {
+      if (!item.preview || caseBatchReviewed.value.includes(item.index)) continue
+      try {
+        await saveCase({
+          spec: {
+            ...item.preview.caseData,
+            status: 'DRAFT',
+            slug: '',
+          },
+        })
+        caseBatchReviewed.value = [...new Set([...caseBatchReviewed.value, item.index])]
+        saved++
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : '保存失败')
+      }
+    }
+    if (saved) await Promise.all([refreshCases(), refreshStats()])
+    setMessage(
+      `已保存 ${saved} 条草稿` + (failures.length ? `，失败 ${failures.length} 条：${failures[0]}` : ''),
+    )
+  } finally {
+    caseBatchSaving.value = false
+  }
+}
+
+function handleClueUpdated(updated: ClueReportVO) {
+  selectedClue.value = updated
+  clues.value = clues.value.map((item) =>
+    item.name === updated.name ? updated : item,
+  )
+}
+
+onMounted(async () => {
+  const params = new URLSearchParams(window.location.search)
+  const requestedTab = params.get('tab')
+  if (
+    requestedTab &&
+    ['overview', 'cases', 'clues', 'applications', 'preview'].includes(requestedTab)
+  ) {
+    activeTab.value = requestedTab as TabKey
+  }
+  const linkedClue = (params.get('clue') || '').trim()
+  await refreshAll()
+  if (linkedClue) {
+    try {
+      const clue = await getClue(linkedClue)
+      if (clue) openClue(clue)
+    } catch {
+      // 深链线索已删除或无权限时保持当前列表，不影响其他操作。
+    }
+  }
+})
 </script>
 
 <template>
@@ -660,6 +764,7 @@ onMounted(refreshAll)
             :loading="caseLoading"
             :error="caseLoadError"
             :action-name="caseActionName"
+            :batch-busy="caseBatchBusy"
             @update:status-filter="filterCases"
             @search="searchCases"
             @paginate="paginateCases"
@@ -667,9 +772,14 @@ onMounted(refreshAll)
             @edit="editCase"
             @action="changeCaseStatus"
             @delete="requestCaseDelete"
+            @batch-action="batchUpdateCases"
           />
 
-          <CaseApplicationPanel v-if="activeTab === 'applications'" @created="refreshAll" />
+          <CaseApplicationPanel
+            v-if="activeTab === 'applications'"
+            :initial-status="applicationInitialStatus"
+            @created="refreshAll"
+          />
           <ClueListPanel
             v-if="activeTab === 'clues'"
             v-model:keyword="clueKeyword"
@@ -738,10 +848,12 @@ onMounted(refreshAll)
         :error="caseBatchImportError"
         :result="caseBatchImportResult"
         :reviewed="caseBatchReviewed"
+        :saving-all="caseBatchSaving"
         @close="closeCaseBatchImport"
         @preview="previewBatchImport"
         @review="reviewBatchImport"
         @new-batch="requestNewBatch"
+        @save-all="saveAllBatchDrafts"
       />
       <ConfirmActionModal
         v-if="batchResetConfirmation"
@@ -780,6 +892,7 @@ onMounted(refreshAll)
         :error="clueSaveError"
         @close="selectedClue = null"
         @save="saveClueUpdate"
+        @updated="handleClueUpdated"
       />
     </div>
   </main>

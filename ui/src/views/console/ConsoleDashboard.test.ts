@@ -114,24 +114,35 @@ const SearchInputStub = defineComponent({
 })
 
 const api = vi.hoisted(() => ({
+  analyzeClueWithAi: vi.fn(),
+  batchUpdateCaseStatus: vi.fn(),
+  checkCaseDuplicates: vi.fn(),
   deleteCase: vi.fn(),
   deleteClue: vi.fn(),
   getAutoImportStatus: vi.fn(),
+  getClue: vi.fn(),
   getDashboardStats: vi.fn(),
+  getOverviewBrief: vi.fn(),
   listCases: vi.fn(),
   listClues: vi.fn(),
   previewCaseImportBatch: vi.fn(),
   previewCaseImport: vi.fn(),
   previewCaseImportDocument: vi.fn(),
   previewCaseImportDocuments: vi.fn(),
+  reviewCaseWithAi: vi.fn(),
   runAutoImport: vi.fn(),
   saveCase: vi.fn(),
   updateCaseStatus: vi.fn(),
   updateClueStatus: vi.fn(),
 }))
+const applicationApi = vi.hoisted(() => ({
+  listApplications: vi.fn(),
+  reviewApplication: vi.fn(),
+  reviewApplicationWithAi: vi.fn(),
+}))
 
 vi.mock('@/api', () => api)
-vi.mock('@/api/applications', () => ({ listApplications: vi.fn(), reviewApplication: vi.fn() }))
+vi.mock('@/api/applications', () => applicationApi)
 
 describe('CaseEditorModal 分享链接保护', () => {
   it.each(['PUBLISHED', 'FOUND'] as const)(
@@ -174,12 +185,28 @@ describe('ConsoleDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     Object.values(api).forEach((mock) => mock.mockReset())
+    Object.values(applicationApi).forEach((mock) => mock.mockReset())
+    applicationApi.listApplications.mockResolvedValue({ page: 1, size: 20, total: 0, items: [] })
     api.getDashboardStats.mockResolvedValue({
       totalCases: 0,
       publishedCases: 0,
       foundCases: 0,
       pendingClues: 0,
+      pendingApplications: 0,
+      draftCases: 0,
     })
+    api.checkCaseDuplicates.mockResolvedValue([])
+    api.reviewCaseWithAi.mockResolvedValue({
+      qualityScore: 80,
+      missingFields: [],
+      tips: [],
+      riskWarnings: [],
+      aiGenerated: true,
+    })
+    api.getClue.mockResolvedValue({})
+    api.getOverviewBrief.mockResolvedValue({ brief: '今日工作简报', modelName: 'default' })
+    api.batchUpdateCaseStatus.mockResolvedValue({ updated: 0, failed: [] })
+    api.analyzeClueWithAi.mockResolvedValue({})
     api.listCases.mockResolvedValue({ page: 1, size: 30, total: 0, items: [] })
     api.listClues.mockResolvedValue({ page: 1, size: 30, total: 0, items: [] })
     api.getAutoImportStatus.mockResolvedValue({
@@ -1118,5 +1145,205 @@ describe('ConsoleDashboard', () => {
     const detailText = wrapper.get('[role="dialog"]').text()
     expect(detailText).toContain('2026-07-21')
     expect(detailText).not.toContain('T09:20:39.738589406Z')
+  })
+
+  it('AI 工作简报不自动生成，点击后展示结果与错误重试', async () => {
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    expect(api.getOverviewBrief).not.toHaveBeenCalled()
+    api.getOverviewBrief.mockResolvedValueOnce({
+      brief: '1. 今日重点：待处理线索 0 条。\n2. 建议行动：核对草稿。',
+      modelName: 'demo-model',
+      generatedAt: '2026-10-12T01:00:00Z',
+    })
+    await wrapper.get('[data-testid="overview-brief-generate"]').trigger('click')
+    await flushPromises()
+    expect(api.getOverviewBrief).toHaveBeenCalledTimes(1)
+    const result = wrapper.get('[data-testid="overview-brief-result"]')
+    expect(result.text()).toContain('今日重点')
+    expect(result.text()).toContain('demo-model')
+    expect(result.text()).toContain('仅供参考')
+
+    api.getOverviewBrief.mockRejectedValueOnce({
+      response: { data: { detail: 'AI 功能已关闭或未配置可用的语言模型' } },
+    })
+    await wrapper.get('[data-testid="overview-brief-generate"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="overview-brief-card"]').text()).toContain(
+      'AI 功能已关闭或未配置可用的语言模型',
+    )
+    api.getOverviewBrief.mockResolvedValueOnce({ brief: '重试成功', modelName: 'default' })
+    await wrapper.get('[data-testid="overview-brief-generate"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="overview-brief-result"]').text()).toContain('重试成功')
+  })
+
+  it('概览新指标跳转待审核申请与待核对草稿', async () => {
+    api.getDashboardStats.mockResolvedValue({
+      totalCases: 5,
+      publishedCases: 2,
+      foundCases: 1,
+      pendingClues: 0,
+      pendingApplications: 3,
+      draftCases: 4,
+    })
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="metric-applications-rose"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tab-applications"]').attributes('aria-current')).toBe('page')
+    expect(applicationApi.listApplications).toHaveBeenCalledWith({
+      page: 1,
+      size: 20,
+      status: 'PENDING',
+    })
+    await wrapper.get('[data-testid="tab-overview"]').trigger('click')
+    await wrapper.get('[data-testid="metric-cases-slate"]').trigger('click')
+    await flushPromises()
+    expect(api.listCases).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DRAFT' }))
+    expect(wrapper.get('[data-testid="case-filter-DRAFT"]').classes()).toContain('is-active')
+  })
+
+  it('案例多选后批量发布并处理部分失败结果', async () => {
+    api.listCases.mockResolvedValue({
+      page: 1,
+      size: 30,
+      total: 2,
+      items: [
+        { name: 'case-a', personName: '甲', title: '案例甲', status: 'DRAFT' },
+        { name: 'case-b', personName: '乙', title: '案例乙', status: 'DRAFT' },
+      ],
+    })
+    api.batchUpdateCaseStatus
+      .mockResolvedValueOnce({ updated: 1, failed: [] })
+      .mockResolvedValueOnce({ updated: 1, failed: [{ name: 'case-b', message: '寻亲案例不存在' }] })
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="tab-cases"]').trigger('click')
+    await wrapper.get('[data-testid="select-case-case-a"]').setValue(true)
+    expect(wrapper.get('[data-testid="case-batch-bar"]').text()).toContain('已选 1 条')
+    await wrapper.get('[data-testid="batch-publish"]').trigger('click')
+    await flushPromises()
+    expect(api.batchUpdateCaseStatus).toHaveBeenCalledWith(['case-a'], 'publish')
+    expect(wrapper.text()).toContain('批量发布完成：成功 1 条')
+
+    await wrapper.get('[data-testid="case-select-all"]').setValue(true)
+    await wrapper.get('[data-testid="batch-archive"]').trigger('click')
+    await flushPromises()
+    expect(api.batchUpdateCaseStatus).toHaveBeenLastCalledWith(['case-a', 'case-b'], 'archive')
+    expect(wrapper.text()).toContain('失败 1 条')
+    expect(wrapper.text()).toContain('寻亲案例不存在')
+  })
+
+  it('批量导入全部保存为草稿并汇总部分失败', async () => {
+    api.previewCaseImportBatch.mockResolvedValue({
+      items: [0, 1].map((index) => ({
+        index,
+        preview: {
+          caseData: {
+            name: `old-name-${index}`,
+            personName: `人员${index}`,
+            title: `寻找人员${index}`,
+            status: 'PUBLISHED',
+            slug: 'old-slug',
+          },
+          extractedFieldCount: 2,
+          warnings: [],
+        },
+      })),
+      succeeded: 2,
+      failed: 0,
+    })
+    api.saveCase.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('slug 冲突'))
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="batch-import-case"]').trigger('click')
+    await wrapper.get('[data-testid="batch-import-source-text"]').setValue('寻亲资料')
+    await wrapper.get('[data-testid="preview-batch-import"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="batch-save-all"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="batch-save-all"]').trigger('click')
+    await flushPromises()
+    expect(api.saveCase).toHaveBeenCalledTimes(2)
+    expect(api.saveCase).toHaveBeenNthCalledWith(1, {
+      spec: expect.objectContaining({ personName: '人员0', status: 'DRAFT', slug: '' }),
+    })
+    expect(api.saveCase.mock.calls[0]?.[0]).not.toHaveProperty('metadata')
+    expect(wrapper.find('[data-testid="batch-save-all"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('已保存 1 条草稿')
+    expect(wrapper.text()).toContain('失败 1 条')
+    expect(wrapper.text()).toContain('slug 冲突')
+    expect(wrapper.find('[data-testid="review-batch-import-1"]').exists()).toBe(true)
+    api.listCases.mockResolvedValue({ page: 1, size: 30, total: 0, items: [] })
+  })
+
+  it('线索详情展示 AI 分析、填入处理备注并复制建议回复', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    api.listClues.mockResolvedValue({
+      page: 1,
+      size: 30,
+      total: 1,
+      items: [
+        {
+          name: 'clue-ai',
+          caseTitle: '寻找小安',
+          submitterName: '周女士',
+          submitterRole: '目击者',
+          contact: '13900139000',
+          content: '曾在车站附近见到相似人员',
+          status: 'PENDING',
+        },
+      ],
+    })
+    api.analyzeClueWithAi.mockResolvedValueOnce({
+      clueName: 'clue-ai',
+      summary: 'AI 线索摘要',
+      tags: ['南京', '车站'],
+      priority: 'HIGH',
+      suggestedReply: '感谢提供线索',
+      suggestedProcessNote: '建议联系核实',
+      modelName: 'demo-model',
+      analyzedAt: '2026-10-12T01:00:00Z',
+    })
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="tab-clues"]').trigger('click')
+    expect(wrapper.text()).toContain('目击者')
+    await wrapper.get('[data-testid="open-clue-clue-ai"]').trigger('click')
+    await wrapper.get('[data-testid="analyze-clue-ai"]').trigger('click')
+    await flushPromises()
+    expect(api.analyzeClueWithAi).toHaveBeenCalledWith('clue-ai')
+    const panel = wrapper.get('[data-testid="ai-clue-panel"]')
+    expect(panel.text()).toContain('AI 线索摘要')
+    expect(panel.text()).toContain('高优先级')
+    expect(panel.text()).toContain('建议联系核实')
+    await wrapper.get('[data-testid="fill-clue-note"]').trigger('click')
+    expect(wrapper.get('textarea[name="processNote"]').element).toHaveProperty(
+      'value',
+      '建议联系核实',
+    )
+    await wrapper.get('[data-testid="copy-clue-reply"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('感谢提供线索')
+  })
+
+  it('支持通知深链打开线索标签与线索详情', async () => {
+    window.history.replaceState({}, '', '/console/homeward?tab=clues&clue=clue-deep')
+    api.getClue.mockResolvedValueOnce({
+      name: 'clue-deep',
+      caseTitle: '深链线索',
+      submitterName: '访客',
+      contact: '13900000000',
+      content: '深链内容',
+      status: 'PENDING',
+    })
+    const wrapper = mount(ConsoleDashboard, { global: { components: { FormKit: FormKitStub } } })
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tab-clues"]').attributes('aria-current')).toBe('page')
+    expect(api.getClue).toHaveBeenCalledWith('clue-deep')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('深链线索')
+    window.history.replaceState({}, '', '/console/homeward')
   })
 })

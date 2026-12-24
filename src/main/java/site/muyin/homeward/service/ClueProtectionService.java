@@ -51,7 +51,8 @@ public class ClueProtectionService {
             return ProtectionCheckResult.rejected("线索内容太短，请补充更多细节");
         }
         if (tooLong(request.getContact(), 120) || tooLong(request.getContent(), 3000)
-            || tooLong(request.getSubmitterName(), 80) || tooLong(request.getLocation(), 200)) {
+            || tooLong(request.getSubmitterName(), 80) || tooLong(request.getLocation(), 200)
+            || tooLong(request.getSubmitterRole(), 40)) {
             return ProtectionCheckResult.rejected("提交内容超出长度限制，请缩短后重试");
         }
 

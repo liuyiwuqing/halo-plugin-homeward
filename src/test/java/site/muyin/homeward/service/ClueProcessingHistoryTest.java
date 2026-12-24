@@ -31,7 +31,7 @@ class ClueProcessingHistoryTest {
     private final ClueReportServiceImpl service = new ClueReportServiceImpl(client,
         new HomewardPublicSettings(settings), new ClueProtectionService(),
         new ClueSubmittedNotifyService(mock(NotificationReasonEmitter.class),
-            mock(NotificationCenter.class), settings));
+            mock(NotificationCenter.class), settings), java.util.Optional.empty());
     private final ClueReport clue = new ClueReport();
 
     @BeforeEach

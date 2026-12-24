@@ -51,6 +51,12 @@ class HomewardTemplateRenderingTest {
         assertThat(page.text()).contains("第一行完整说明", "第二行补充说明", "测试外貌特征", "测试资料来源");
         assertThat(page.select("a[href='https://source.test/sample']")).hasSize(1);
         assertThat(page.select("a[href='/photos/second.jpg'] img")).hasSize(1);
+        assertThat(page.selectFirst("#homeward-case-content").attr("data-case-person"))
+            .isEqualTo("测试人员");
+        assertThat(page.selectFirst("#homeward-case-content").attr("data-case-summary"))
+            .contains("测试外貌特征");
+        assertThat(page.select("[data-homeward-lightbox]")).hasSize(1);
+        assertThat(page.select("[data-homeward-copy-text]")).hasSize(1);
         assertThat(page.select("[th\\:text], [th\\:href]")).isEmpty();
 
         // Rendered fixtures are build outputs used for isolated browser smoke checks.

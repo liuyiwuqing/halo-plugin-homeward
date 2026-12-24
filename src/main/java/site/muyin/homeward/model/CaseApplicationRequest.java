@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class CaseApplicationRequest {
     private String personName;
+    private String gender;
     private String missingDate;
     private String missingLocation;
     private String description;
